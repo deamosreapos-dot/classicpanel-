@@ -337,6 +337,39 @@ ServerSignature Off
 </VirtualHost>
 EOF
 
+# --- Roundcube Webmail & phpMyAdmin op Apache (127.0.0.1:8080 via Remi PHP 8.3 FPM) ---
+APPS_PHP_SOCK="/var/opt/remi/php83/run/php-fpm/www.sock"
+if [[ ! -S "${APPS_PHP_SOCK}" && -S "/run/php-fpm/www.sock" ]]; then
+    APPS_PHP_SOCK="/run/php-fpm/www.sock"
+fi
+rm -f /etc/httpd/conf.d/phpMyAdmin.conf /etc/httpd/conf.d/roundcubemail.conf
+cat >/etc/httpd/conf.d/01-classicpanel-apps.conf <<EOF
+Alias /roundcube /usr/share/roundcubemail
+Alias /roundcubemail /usr/share/roundcubemail
+Alias /phpmyadmin /usr/share/phpMyAdmin
+Alias /phpMyAdmin /usr/share/phpMyAdmin
+
+<Directory /usr/share/roundcubemail>
+    Options -Indexes +FollowSymLinks
+    AllowOverride All
+    DirectoryIndex index.php
+    Require all granted
+    <FilesMatch \.php$>
+        SetHandler "proxy:unix:${APPS_PHP_SOCK}|fcgi://localhost"
+    </FilesMatch>
+</Directory>
+
+<Directory /usr/share/phpMyAdmin>
+    Options -Indexes +FollowSymLinks
+    AllowOverride None
+    DirectoryIndex index.php
+    Require all granted
+    <FilesMatch \.php$>
+        SetHandler "proxy:unix:${APPS_PHP_SOCK}|fcgi://localhost"
+    </FilesMatch>
+</Directory>
+EOF
+
 # --- Nginx schone hoofdconfiguratie (voorkomt default_server conflict op AlmaLinux 9) ---
 if [[ -f /etc/nginx/nginx.conf && ! -f /etc/nginx/nginx.conf.classicpanel.bak ]]; then
     cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.classicpanel.bak
@@ -428,6 +461,49 @@ EOF
     chmod 600 "${CONF_DIR}/mariadb.cnf"
 fi
 
+# --- Roundcube database & config.inc.php automatisch initialiseren ---
+if [[ -d /usr/share/roundcubemail && ! -f /etc/roundcubemail/.classicpanel_init ]]; then
+    RC_DB_PASS="$(openssl rand -hex 14)"
+    RC_DES_KEY="$(openssl rand -hex 12)"
+    mysql --defaults-extra-file="${CONF_DIR}/mariadb.cnf" <<SQL >>"${LOG_FILE}" 2>&1 || true
+CREATE DATABASE IF NOT EXISTS roundcubemail CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'roundcube'@'localhost' IDENTIFIED BY '${RC_DB_PASS}';
+ALTER USER 'roundcube'@'localhost' IDENTIFIED BY '${RC_DB_PASS}';
+GRANT ALL PRIVILEGES ON roundcubemail.* TO 'roundcube'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+    if [[ -f /usr/share/roundcubemail/SQL/mysql.initial.sql ]]; then
+        mysql --defaults-extra-file="${CONF_DIR}/mariadb.cnf" roundcubemail < /usr/share/roundcubemail/SQL/mysql.initial.sql >>"${LOG_FILE}" 2>&1 || true
+    fi
+    mkdir -p /etc/roundcubemail /var/log/roundcubemail /var/lib/roundcubemail/temp
+    chown -R apache:apache /var/log/roundcubemail /var/lib/roundcubemail
+    cat >/etc/roundcubemail/config.inc.php <<EOF
+<?php
+\$config['db_dsnw'] = 'mysql://roundcube:${RC_DB_PASS}@localhost/roundcubemail';
+\$config['imap_host'] = 'localhost:143';
+\$config['smtp_host'] = 'localhost:25';
+\$config['support_url'] = '';
+\$config['product_name'] = 'ClassicPanel Webmail';
+\$config['des_key'] = '${RC_DES_KEY}';
+\$config['plugins'] = ['archive', 'zipdownload', 'managesieve'];
+\$config['skin'] = 'elastic';
+\$config['auto_create_user'] = true;
+\$config['temp_dir'] = '/var/lib/roundcubemail/temp';
+\$config['log_dir'] = '/var/log/roundcubemail';
+EOF
+    chown root:apache /etc/roundcubemail/config.inc.php
+    chmod 640 /etc/roundcubemail/config.inc.php
+    touch /etc/roundcubemail/.classicpanel_init
+fi
+
+# --- phpMyAdmin blowfish_secret & temp dir ---
+if [[ -f /etc/phpMyAdmin/config.inc.php ]]; then
+    PMA_SECRET="$(openssl rand -hex 16)"
+    sed -i "s|\$cfg\['blowfish_secret'\] = '.*';|\$cfg['blowfish_secret'] = '${PMA_SECRET}';|" /etc/phpMyAdmin/config.inc.php || true
+    mkdir -p /var/lib/phpMyAdmin/temp /var/opt/remi/php83/lib/php/session
+    chown -R apache:apache /var/lib/phpMyAdmin /var/opt/remi/php83/lib/php/session 2>/dev/null || true
+fi
+
 # --- BIND 9 ---
 touch /etc/named/classicpanel-zones.conf
 chown root:named /etc/named/classicpanel-zones.conf /var/named/classicpanel
@@ -462,9 +538,10 @@ Description=ClassicPanel Pure-FTPd Real-Time Upload Antivirus Hook
 After=pure-ftpd.service
 
 [Service]
-Type=forking
-ExecStart=/usr/sbin/pure-uploadscript -B -r ${INSTALL_DIR}/ftp-scan-hook.sh
+Type=simple
+ExecStart=/usr/sbin/pure-uploadscript -r ${INSTALL_DIR}/ftp-scan-hook.sh
 Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
@@ -621,10 +698,11 @@ fi
 
 phase 6 9 "SELinux booleans en Firewalld poorten configureren"
 if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" != "Disabled" ]]; then
-    run_step "SELinux booleans voor web, FTP & DNS instellen" \
-        setsebool -P httpd_can_network_connect 1 httpd_unified 1 httpd_read_user_content 1 \
-        ftpd_full_access 1 named_write_master_zones 1 || true
+    for sb in httpd_can_network_connect httpd_unified httpd_read_user_content ftpd_full_access named_write_master_zones; do
+        setsebool -P "${sb}" 1 >>"${LOG_FILE}" 2>&1 || true
+    done
     semanage port -a -t http_port_t -p tcp 8080 >>"${LOG_FILE}" 2>&1 || true
+    log "SELinux booleans en poort 8080 geconfigureerd."
 fi
 
 run_step "Firewalld starten en poorten openzetten" systemctl enable --now firewalld
@@ -691,6 +769,10 @@ else
     mv "${INSTALL_DIR}/classicpanel.new" "${INSTALL_DIR}/classicpanel"
 fi
 
+if command -v restorecon >/dev/null 2>&1; then
+    semanage fcontext -a -t bin_t "${INSTALL_DIR}(/.*)?" >>"${LOG_FILE}" 2>&1 || true
+    restorecon -Rv "${INSTALL_DIR}" >>"${LOG_FILE}" 2>&1 || chcon -t bin_t "${INSTALL_DIR}/classicpanel" >>"${LOG_FILE}" 2>&1 || true
+fi
 ln -sf "${INSTALL_DIR}/classicpanel" /usr/local/bin/classicpanel
 
 phase 8 9 "ClassicPanel initialiseren & alle hosting-services starten"
