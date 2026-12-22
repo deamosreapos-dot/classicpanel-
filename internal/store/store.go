@@ -437,6 +437,30 @@ CREATE TABLE IF NOT EXISTS firewall_rules (
 	expires_at TEXT NOT NULL DEFAULT '',
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS installed_apps (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	domain_id INTEGER NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+	domain_name TEXT NOT NULL,
+	app_type TEXT NOT NULL DEFAULT 'wordpress',
+	version TEXT NOT NULL DEFAULT '',
+	site_title TEXT NOT NULL DEFAULT '',
+	site_url TEXT NOT NULL,
+	admin_url TEXT NOT NULL,
+	admin_user TEXT NOT NULL,
+	admin_email TEXT NOT NULL DEFAULT '',
+	install_path TEXT NOT NULL,
+	sub_path TEXT NOT NULL DEFAULT '',
+	db_name TEXT NOT NULL DEFAULT '',
+	db_user TEXT NOT NULL DEFAULT '',
+	table_prefix TEXT NOT NULL DEFAULT 'wp_',
+	locale TEXT NOT NULL DEFAULT 'nl_NL',
+	auto_update INTEGER NOT NULL DEFAULT 1,
+	status TEXT NOT NULL DEFAULT 'installed',
+	last_action TEXT NOT NULL DEFAULT '',
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -1996,6 +2020,91 @@ func (s *Store) PurgeExpiredFirewallRules() ([]FirewallRule, error) {
 		_, _ = s.db.Exec(`DELETE FROM firewall_rules WHERE id=?`, r.ID)
 	}
 	return expired, nil
+}
+
+// --- Installatron / 1-Click Installed Apps ---
+
+func (s *Store) CreateInstalledApp(a *InstalledApp) (int64, error) {
+	res, err := s.db.Exec(`INSERT INTO installed_apps (
+		user_id, domain_id, domain_name, app_type, version, site_title, site_url, admin_url,
+		admin_user, admin_email, install_path, sub_path, db_name, db_user, table_prefix,
+		locale, auto_update, status, last_action
+	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		a.UserID, a.DomainID, a.DomainName, a.AppType, a.Version, a.SiteTitle, a.SiteURL, a.AdminURL,
+		a.AdminUser, a.AdminEmail, a.InstallPath, a.SubPath, a.DBName, a.DBUser, a.TablePrefix,
+		a.Locale, boolInt(a.AutoUpdate), a.Status, a.LastAction)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+const installedAppCols = `id, user_id, domain_id, domain_name, app_type, version, site_title, site_url, admin_url,
+	admin_user, admin_email, install_path, sub_path, db_name, db_user, table_prefix,
+	locale, auto_update, status, last_action, created_at`
+
+func scanInstalledApp(sc scanner) (*InstalledApp, error) {
+	var a InstalledApp
+	var au int
+	err := sc.Scan(
+		&a.ID, &a.UserID, &a.DomainID, &a.DomainName, &a.AppType, &a.Version, &a.SiteTitle, &a.SiteURL, &a.AdminURL,
+		&a.AdminUser, &a.AdminEmail, &a.InstallPath, &a.SubPath, &a.DBName, &a.DBUser, &a.TablePrefix,
+		&a.Locale, &au, &a.Status, &a.LastAction, &a.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	a.AutoUpdate = au != 0
+	return &a, nil
+}
+
+func (s *Store) GetInstalledAppByID(id int64) (*InstalledApp, error) {
+	return scanInstalledApp(s.db.QueryRow(`SELECT `+installedAppCols+` FROM installed_apps WHERE id=?`, id))
+}
+
+func (s *Store) ListInstalledAppsByUser(userID int64) ([]InstalledApp, error) {
+	rows, err := s.db.Query(`SELECT `+installedAppCols+` FROM installed_apps WHERE user_id=? ORDER BY id DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []InstalledApp
+	for rows.Next() {
+		a, err := scanInstalledApp(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *a)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) ListAllInstalledApps() ([]InstalledApp, error) {
+	rows, err := s.db.Query(`SELECT ` + installedAppCols + ` FROM installed_apps ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []InstalledApp
+	for rows.Next() {
+		a, err := scanInstalledApp(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *a)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) UpdateInstalledAppMeta(id int64, version, status, lastAction string, autoUpdate bool) error {
+	_, err := s.db.Exec(`UPDATE installed_apps SET version=?, status=?, last_action=?, auto_update=? WHERE id=?`,
+		version, status, lastAction, boolInt(autoUpdate), id)
+	return err
+}
+
+func (s *Store) DeleteInstalledApp(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM installed_apps WHERE id=?`, id)
+	return err
 }
 
 func boolInt(b bool) int {

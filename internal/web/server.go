@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"classicpanel/internal/apps"
 	"classicpanel/internal/auth"
 	"classicpanel/internal/av"
 	"classicpanel/internal/backup"
@@ -29,6 +30,7 @@ type Server struct {
 	cfgPath    string
 	st         *store.Store
 	drv        sysops.SystemDriver
+	apps       *apps.Manager
 	av         *av.Manager
 	bkp        *backup.Manager
 	cls        *cluster.Manager
@@ -76,7 +78,7 @@ var pageNames = []string{
 	"admin_updates", "admin_cluster", "admin_backups", "admin_da_import",
 	"admin_dns", "admin_settings", "admin_audit",
 	"user_domains", "user_subdomains", "user_pointers", "user_redirects",
-	"user_php", "user_php_selector", "user_resources", "user_apps", "user_antivirus",
+	"user_php", "user_php_selector", "user_resources", "user_apps", "user_antivirus", "user_installer",
 	"user_ssl", "user_files", "user_databases", "user_email",
 	"user_dns", "user_ftp", "user_cron", "user_git", "user_redis",
 	"user_protected", "user_logs", "user_backups", "account_security",
@@ -170,6 +172,7 @@ func NewServer(cfg *config.Config, cfgPath string, st *store.Store, drv sysops.S
 		cfgPath:   cfgPath,
 		st:        st,
 		drv:       drv,
+		apps:      apps.NewManager(st, drv, cfg),
 		av:        av.NewManager(st, drv, cfg),
 		bkp:       backup.NewManager(st, drv, cfg),
 		cls:       cluster.NewManager(st, drv, cfg),
@@ -382,6 +385,13 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /user/logs", s.withAuth(s.handleUserLogs))
 	s.mux.HandleFunc("GET /user/antivirus", s.withAuth(s.handleUserAntivirus))
 	s.mux.HandleFunc("POST /user/antivirus/scan", s.withAuth(s.handleUserAVScan))
+	s.mux.HandleFunc("GET /user/installer", s.withAuth(s.handleUserInstaller))
+	s.mux.HandleFunc("POST /user/installer/install", s.withAuth(s.handleUserInstallerInstall))
+	s.mux.HandleFunc("POST /user/installer/update", s.withAuth(s.handleUserInstallerUpdate))
+	s.mux.HandleFunc("POST /user/installer/clone", s.withAuth(s.handleUserInstallerClone))
+	s.mux.HandleFunc("POST /user/installer/reset-pass", s.withAuth(s.handleUserInstallerResetPass))
+	s.mux.HandleFunc("POST /user/installer/toggle-auto", s.withAuth(s.handleUserInstallerToggleAuto))
+	s.mux.HandleFunc("POST /user/installer/delete", s.withAuth(s.handleUserInstallerDelete))
 	s.mux.HandleFunc("GET /user/backups", s.withAuth(s.handleUserBackups))
 	s.mux.HandleFunc("POST /user/backups/create", s.withAuth(s.handleUserBackupCreate))
 

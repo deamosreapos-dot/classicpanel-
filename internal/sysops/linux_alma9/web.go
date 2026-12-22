@@ -105,6 +105,12 @@ func (d *Driver) SyncDomainWeb(user *store.User, domain *store.Domain, subs []st
 	if err := os.MkdirAll(domain.DocRoot, 0755); err != nil {
 		return err
 	}
+	// Ensure traverse permissions (0711) along /home/<user>/domains/<domain> and 0755 on public_html
+	homeDir := d.UserHomeDir(user.Username)
+	_ = os.Chmod(homeDir, 0711)
+	_ = os.Chmod(filepath.Join(homeDir, "domains"), 0711)
+	_ = os.Chmod(filepath.Dir(domain.DocRoot), 0711)
+	_ = os.Chmod(domain.DocRoot, 0755)
 	logDir := fmt.Sprintf("/var/log/classicpanel/domains/%s", domain.Name)
 	_ = os.MkdirAll(logDir, 0755)
 	_ = os.MkdirAll(acmeWebroot, 0755)
@@ -115,6 +121,7 @@ func (d *Driver) SyncDomainWeb(user *store.User, domain *store.Domain, subs []st
 		_ = os.WriteFile(indexFile, []byte(defaultPage), 0644)
 	}
 	_, _ = runCmd("chown", "-R", user.Username+":"+user.Username, filepath.Dir(domain.DocRoot))
+	_, _ = runCmd("chcon", "-R", "-t", "httpd_sys_rw_content_t", domain.DocRoot)
 
 	// Only fall back to shared Remi pool if the per-user LVE/CageFS isolated PHP unit is not configured
 	isoUnit := fmt.Sprintf("/etc/systemd/system/classicpanel-php-%s-%s.service", user.Username, phpShort(domain.PHPVersion))

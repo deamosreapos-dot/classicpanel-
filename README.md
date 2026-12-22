@@ -13,6 +13,9 @@
   - **Valkey / Redis per gebruiker** op geïsoleerde Unix-socket.
   - **Git Deployment** per domein met SSH Deploy Keys en webhooks.
   - **Multi-Server Setup** (HMAC-SHA256 beveiligde DNS-clustering).
+- **Installatron-vervanger (1-Klik WordPress & WooCommerce Installer)**:
+  - Automatische WordPress-installatie (NL & EN) via de webinterface incl. eigen MariaDB-database, cryptografische salts, willekeurige tabel-prefix, permalinks, `.htaccess`, optionele WooCommerce-installatie en WP-CLI beheer.
+  - 1-klik **Updaten** (core/plugins/thema's + automatische dagelijkse updates), **Staging/Klonen** (`wp search-replace`), **Admin-wachtwoord resetten** en **Verwijderen (+DB)**.
 - **Antivirus & Malware Scanner (ImunifyAV / ClamAV + Maldet-vervanger)**:
   - Hybride scanner: **ClamAV (`clamd@scan` + `freshclam`)** gekoppeld aan **Rspamd** voor SMTP-mailscanning + ingebouwde **Go PHP-webshell & heuristische scanner** (< 20 MB RAM).
   - Real-time upload-controle in de File Manager én via **Pure-FTPd** (`classicpanel scan-file`), veilige **Quarantaine-kluis** (herstellen, verwijderen, SHA-256 whitelist) en dagelijkse automatische Quick Scans.

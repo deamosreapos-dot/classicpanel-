@@ -418,3 +418,28 @@ type FirewallRule struct {
 	ExpiresAt string // RFC3339 or "" for permanent
 	CreatedAt time.Time
 }
+
+// InstalledApp represents a 1-click installed web application (Installatron equivalent).
+type InstalledApp struct {
+	ID           int64
+	UserID       int64
+	DomainID     int64
+	DomainName   string
+	AppType      string // wordpress, woocommerce, joomla
+	Version      string
+	SiteTitle    string
+	SiteURL      string
+	AdminURL     string
+	AdminUser    string
+	AdminEmail   string
+	InstallPath  string // absolute path e.g. /home/user/domains/site/public_html
+	SubPath      string // relative URL path e.g. "" or "blog" or "staging"
+	DBName       string
+	DBUser       string
+	TablePrefix  string
+	Locale       string // nl_NL, en_US
+	AutoUpdate   bool
+	Status       string // installed, updating, error
+	LastAction   string
+	CreatedAt    time.Time
+}

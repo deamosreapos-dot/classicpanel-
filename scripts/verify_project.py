@@ -173,7 +173,7 @@ def check_go_files() -> None:
                 continue
             rel_pkg = pkg_path.removeprefix("classicpanel/")
             exports = pkg_exports.get(rel_pkg, set())
-            for sym in set(re.findall(rf'\b{re.escape(ident)}\.([A-Z]\w*)', body_clean)):
+            for sym in set(re.findall(rf'(?<!\.)\b{re.escape(ident)}\.([A-Z]\w*)', body_clean)):
                 if sym not in exports:
                     err(f"{gf.relative_to(ROOT)}: symbol {ident}.{sym} not exported in {rel_pkg}")
 
@@ -349,6 +349,7 @@ def check_deep_contracts() -> None:
                 err(f"{pkg_dir}.Driver.{name} signature arity mismatch: iface=({ip})->({ir}) vs impl=({mp})->({mr})")
 
     store_m = {k[1] for k in load_methods([ROOT / "internal/store/store.go"], "Store")}
+    apps_m = {k[1] for k in load_methods(list((ROOT / "internal/apps").glob("*.go")), "Manager")}
     av_m = {k[1] for k in load_methods(list((ROOT / "internal/av").glob("*.go")), "Manager")}
     bkp_m = {k[1] for k in load_methods(list((ROOT / "internal/backup").glob("*.go")), "Manager")}
     cls_m = {k[1] for k in load_methods(list((ROOT / "internal/cluster").glob("*.go")), "Manager")}
@@ -358,7 +359,7 @@ def check_deep_contracts() -> None:
 
     for gf in (ROOT / "internal/web").glob("*.go"):
         src = strip_go_comments_and_strings(gf.read_text(encoding="utf-8"))
-        for target, allowed in [("s.st", store_m), ("s.drv", drv_m), ("s.av", av_m), ("s.bkp", bkp_m), ("s.cls", cls_m), ("s.upd", upd_m)]:
+        for target, allowed in [("s.st", store_m), ("s.drv", drv_m), ("s.apps", apps_m), ("s.av", av_m), ("s.bkp", bkp_m), ("s.cls", cls_m), ("s.upd", upd_m)]:
             for call in set(re.findall(rf"\b{re.escape(target)}\.(\w+)\b", src)):
                 if call not in allowed:
                     err(f"{gf.name}: unknown call {target}.{call}")

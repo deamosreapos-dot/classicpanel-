@@ -76,6 +76,9 @@ func (d *Driver) EnsureLinuxUser(username, password string, allowSSH bool) (int,
 	if u, err := user.Lookup(username); err == nil {
 		uid, _ := strconv.Atoi(u.Uid)
 		_, _ = runCmd("usermod", "-s", shell, username)
+		_ = os.Chmod(d.UserHomeDir(username), 0711)
+		_ = os.MkdirAll(filepath.Join(d.UserHomeDir(username), "domains"), 0711)
+		_ = os.Chmod(filepath.Join(d.UserHomeDir(username), "domains"), 0711)
 		if password != "" {
 			_ = d.SetLinuxPassword(username, password)
 		}
@@ -87,11 +90,13 @@ func (d *Driver) EnsureLinuxUser(username, password string, allowSSH bool) (int,
 		return 0, fmt.Errorf("useradd failed: %v (%s)", err, out)
 	}
 	// Classic DirectAdmin home layout: /home/<user>/domains, backups, imap
-	for _, sub := range []string{"domains", "backups", "imap", ".ssh"} {
+	_ = os.MkdirAll(filepath.Join(homeDir, "domains"), 0711)
+	for _, sub := range []string{"backups", "imap", ".ssh"} {
 		_ = os.MkdirAll(filepath.Join(homeDir, sub), 0750)
 	}
-	// Allow webserver (nginx/apache) to traverse homeDir -> public_html
+	// Allow webserver (nginx/apache) to traverse homeDir -> domains -> public_html without listing
 	_ = os.Chmod(homeDir, 0711)
+	_ = os.Chmod(filepath.Join(homeDir, "domains"), 0711)
 	_, _ = runCmd("chown", "-R", username+":"+username, homeDir)
 
 	if password != "" {

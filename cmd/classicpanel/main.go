@@ -172,6 +172,7 @@ func main() {
 		defer ticker.Stop()
 		for range ticker.C {
 			srv.RunScheduledQuickAVScan()
+			srv.RunScheduledAppAutoUpdates()
 		}
 	}()
 

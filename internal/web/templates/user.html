@@ -900,3 +900,113 @@ URI:    {{.Data.OTPURI}}</div>
     </div>
 </div>
 {{end}}
+
+{{define "user_installer"}}
+<div class="da-box">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-wordpress"></use></svg> Installatron — 1-Klik WordPress &amp; WooCommerce Installer ({{.ActiveDomain.Name}})</span>
+    </div>
+    <div class="da-box-body">
+        <p class="muted mb-10">Installeer automatisch de nieuwste officiële WordPress (NL of EN) inclusief automatische MariaDB-database, cryptografische salts, random table-prefix, permalinks, <code>.htaccess</code> en WP-CLI beheer.</p>
+        <form method="post" action="/user/installer/install" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Applicatie</label>
+            <select name="app_type">
+                <option value="wordpress">WordPress (Laatste officiële versie)</option>
+                <option value="woocommerce">WordPress + WooCommerce Webshop</option>
+            </select>
+            <label>Installatielocatie</label>
+            <div>
+                <span class="mono">{{if .ActiveDomain.SSLEnabled}}https{{else}}http{{end}}://{{.ActiveDomain.Name}}/</span>
+                <input type="text" name="sub_path" placeholder="(leeg = hoofdmap, of bijv. blog)" style="width:220px">
+            </div>
+            <label>Taal</label>
+            <select name="locale">
+                <option value="nl_NL" selected>Nederlands (nl_NL)</option>
+                <option value="en_US">Engels (en_US)</option>
+            </select>
+            <label>Website Titel</label>
+            <input type="text" name="site_title" value="{{.ActiveDomain.Name}}" required>
+            <label>WP Admin Gebruiker</label>
+            <input type="text" name="admin_user" value="beheerder" required>
+            <label>WP Admin Wachtwoord</label>
+            <input type="password" name="admin_pass" required minlength="6" placeholder="Minimaal 6 tekens">
+            <label>WP Admin E-mail</label>
+            <input type="email" name="admin_email" value="{{.EffectiveUser.Email}}" required>
+            <label>Opties</label>
+            <div>
+                <label style="font-weight:normal"><input type="checkbox" name="auto_update" value="1" checked> Automatische updates (core/plugins/themes)</label><br>
+                <label style="font-weight:normal"><input type="checkbox" name="harden_wp" value="1" checked> Beveiligingshardening (<code>DISALLOW_FILE_EDIT</code>)</label><br>
+                <label style="font-weight:normal"><input type="checkbox" name="overwrite_root" value="1"> Bestaande installatie in doelmap overschrijven</label>
+            </div>
+            <label></label>
+            <button type="submit" class="da-btn">Nu Automatisch Installeren (ca. 15–30 sec)</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-packages"></use></svg> Mijn Geïnstalleerde Applicaties ({{len .Data.Apps}})</span>
+    </div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead>
+                <tr><th>Applicatie &amp; URL</th><th>Versie / Taal</th><th>Database &amp; Admin</th><th>Auto-Update</th><th>Beheer &amp; Acties</th></tr>
+            </thead>
+            <tbody>
+                {{range .Data.Apps}}
+                <tr>
+                    <td>
+                        <strong>{{.SiteTitle}}</strong> <span class="da-badge da-badge-info">{{.AppType}}</span><br>
+                        <a href="{{.SiteURL}}" target="_blank" rel="noopener" class="mono">{{.SiteURL}}</a> &bull;
+                        <a href="{{.AdminURL}}" target="_blank" rel="noopener"><strong>WP-Admin &raquo;</strong></a><br>
+                        <span class="muted">{{.LastAction}}</span>
+                    </td>
+                    <td class="mono">v{{.Version}}<br><span class="muted">{{.Locale}}</span></td>
+                    <td class="mono">DB: {{.DBName}}<br>User: {{.AdminUser}}</td>
+                    <td>
+                        <form method="post" action="/user/installer/toggle-auto" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-sm {{if not .AutoUpdate}}da-btn-sec{{end}}">
+                                {{if .AutoUpdate}}Aan{{else}}Uit{{end}}
+                            </button>
+                        </form>
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px">
+                            <form method="post" action="/user/installer/update" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                <input type="hidden" name="id" value="{{.ID}}">
+                                <button type="submit" class="da-btn da-btn-sm">Nu Updaten</button>
+                            </form>
+                            <form method="post" action="/user/installer/delete" class="inline-form" onsubmit="return confirm('WordPress op {{.SiteURL}} EN de database {{.DBName}} verwijderen?')">
+                                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                <input type="hidden" name="id" value="{{.ID}}">
+                                <input type="hidden" name="drop_db" value="1">
+                                <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder (+DB)</button>
+                            </form>
+                        </div>
+                        <form method="post" action="/user/installer/clone" class="inline-form" style="display:flex;gap:4px;margin-bottom:4px">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="text" name="staging_path" placeholder="staging" required style="width:90px;padding:2px 5px;font-size:11px">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Kloon/Staging</button>
+                        </form>
+                        <form method="post" action="/user/installer/reset-pass" class="inline-form" style="display:flex;gap:4px">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="password" name="new_pass" placeholder="Nieuw WP pass" required minlength="6" style="width:105px;padding:2px 5px;font-size:11px">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Reset Pass</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="muted">Nog geen applicaties geïnstalleerd. Gebruik het formulier hierboven om binnen 20 seconden WordPress te installeren!</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}

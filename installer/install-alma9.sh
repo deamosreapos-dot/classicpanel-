@@ -255,6 +255,13 @@ for ver in ${PHP_VERSIONS}; do
     systemctl enable --now "php${short}-php-fpm" >>"${LOG_FILE}" 2>&1 || true
 done
 
+# WP-CLI installeren voor de ingebouwde Installatron / 1-klik WordPress installer
+if [[ ! -f /usr/local/bin/wp ]]; then
+    run_step "WP-CLI installeren (voor Installatron WordPress addon)" \
+        curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /usr/local/bin/wp || true
+    chmod 755 /usr/local/bin/wp 2>/dev/null || true
+fi
+
 if [[ "${SKIP_MAIL}" != "1" ]]; then
     phase 4 9 "E-mailstack (Postfix + Dovecot + Rspamd + Roundcube)"
     run_step "Postfix, Dovecot, Rspamd & Roundcube installeren" \
@@ -699,7 +706,7 @@ fi
 
 phase 6 9 "SELinux booleans en Firewalld poorten configureren"
 if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" != "Disabled" ]]; then
-    for sb in httpd_can_network_connect httpd_unified httpd_read_user_content ftpd_full_access named_write_master_zones; do
+    for sb in httpd_can_network_connect httpd_enable_homedirs httpd_unified httpd_read_user_content ftpd_full_access named_write_master_zones; do
         setsebool -P "${sb}" 1 >>"${LOG_FILE}" 2>&1 || true
     done
     semanage port -a -t http_port_t -p tcp 8080 >>"${LOG_FILE}" 2>&1 || true
