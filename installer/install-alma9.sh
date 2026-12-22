@@ -54,7 +54,7 @@ on_err() {
     local ec=$?
     echo "" >&2
     echo -e "\033[1;31m[FOUT]\033[0m Installatie gestopt op regel $1 (exit code ${ec}). Laatste 30 regels van ${LOG_FILE}:" >&2
-    tail -n 30 "${LOG_FILE}" 2>/dev/null >&2 || true
+    tail -n 30 "${LOG_FILE}" || true
     exit "${ec}"
 }
 trap 'on_err $LINENO' ERR
@@ -205,9 +205,19 @@ if [[ "${SKIP_MAIL}" != "1" && ! -f /etc/yum.repos.d/rspamd.repo ]]; then
         curl -fsSL "https://rspamd.com/rpm-stable/centos-${EL_VER}/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo || \
         run_step "Rspamd centos-9 fallback repository" \
             curl -fsSL "https://rspamd.com/rpm-stable/centos-9/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo
+    run_step "Rspamd GPG sleutel importeren" rpm --import https://rspamd.com/rpm-stable/gpg.key || \
+        rpm --import https://rspamd.com/rpm/rspamd.asc >>"${LOG_FILE}" 2>&1 || true
 fi
 
-run_step "DNF pakketcache verversen" dnf makecache
+if ! run_step "DNF pakketcache verversen" dnf -y makecache; then
+    if [[ -f /etc/yum.repos.d/rspamd.repo ]]; then
+        warn "Rspamd repo_gpgcheck gaf fout op AlmaLinux ${EL_VER}; schakel repo_gpgcheck uit (pakket gpgcheck blijft aan)..."
+        sed -i 's/^repo_gpgcheck=1/repo_gpgcheck=0/' /etc/yum.repos.d/rspamd.repo
+        run_step "DNF pakketcache verversen (retry)" dnf -y makecache
+    else
+        fail "DNF makecache mislukt."
+    fi
+fi
 
 phase 2 9 "Webserver, MariaDB, BIND 9, Pure-FTPd, Node.js, Fail2Ban, ClamAV & Valkey"
 run_step "Nginx, Apache, MariaDB, BIND, FTP, Certbot, Node.js" \
