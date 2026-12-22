@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"net/http/httputil"
 	"net/url"
 	"strconv"
 	"strings"
@@ -193,6 +194,30 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) registerRoutes() {
 	staticSub, _ := fs.Sub(AssetsFS, "static")
 	s.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
+
+	// Built-in HTTPS reverse proxy for Roundcube Webmail & phpMyAdmin (served by local Apache on 127.0.0.1:8080)
+	if !s.cfg.DevMode {
+		if target, err := url.Parse("http://127.0.0.1:8080"); err == nil {
+			proxy := httputil.NewSingleHostReverseProxy(target)
+			origDirector := proxy.Director
+			proxy.Director = func(req *http.Request) {
+				origHost := req.Host
+				origDirector(req)
+				req.Host = origHost
+				req.Header.Set("X-Forwarded-Host", origHost)
+				req.Header.Set("X-Forwarded-Proto", "https")
+			}
+			s.mux.HandleFunc("/roundcube", func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, "/roundcube/", http.StatusMovedPermanently)
+			})
+			s.mux.Handle("/roundcube/", proxy)
+			s.mux.HandleFunc("/phpmyadmin", func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, "/phpmyadmin/", http.StatusMovedPermanently)
+			})
+			s.mux.Handle("/phpmyadmin/", proxy)
+			s.mux.Handle("/phpMyAdmin/", proxy)
+		}
+	}
 
 	// Auth
 	s.mux.HandleFunc("GET /login", s.handleLoginGet)

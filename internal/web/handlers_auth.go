@@ -112,6 +112,10 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, rc *reqCon
 }
 
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request, rc *reqContext) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
 	switch rc.sess.ActiveLevel {
 	case store.RoleAdmin:
 		s.renderPage(w, r, rc, "home_admin", "Admin Level", "", nil)
