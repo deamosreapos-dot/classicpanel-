@@ -17,7 +17,7 @@ DIST_DIR = ROOT / "dist"
 OUTPUT_TAR = DIST_DIR / "classicpanel-bundle.tar.gz"
 
 EXCLUDE_DIRS = {".git", "dist", "dev-state", "__pycache__", ".idea", ".vscode"}
-LF_EXTENSIONS = {".sh", ".conf", ".service", ".yml", ".yaml", ".go", ".html", ".css", ".md", ".mod", ".py"}
+LF_EXTENSIONS = {".sh", ".conf", ".service", ".yml", ".yaml", ".go", ".html", ".css", ".js", ".svg", ".md", ".mod", ".py"}
 
 
 def should_skip(rel: Path) -> bool:

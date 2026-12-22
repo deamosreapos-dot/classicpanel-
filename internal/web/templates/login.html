@@ -7,12 +7,16 @@
     <title>Inloggen — ClassicPanel</title>
     <link rel="stylesheet" href="/static/enhanced.css">
 </head>
-<body>
+<body class="da-login-page">
+{{iconSprite}}
 <div class="da-login-wrap">
     <div class="da-login-card">
         <div class="da-login-head">
-            <div class="da-brand-title">ClassicPanel</div>
-            <span class="da-brand-sub">Classic Enhanced Hosting Control Panel • Poort 2222</span>
+            <svg><use href="#i-logo"></use></svg>
+            <div>
+                <div class="da-brand-title">ClassicPanel</div>
+                <span class="da-brand-sub">Classic Enhanced Hosting Control Panel</span>
+            </div>
         </div>
         <div class="da-login-body">
             {{if .Error}}
@@ -20,24 +24,27 @@
             {{end}}
             <form method="post" action="/login">
                 <div class="mb-10">
-                    <label style="display:block;font-weight:bold;margin-bottom:3px">Gebruikersnaam</label>
-                    <input type="text" name="username" value="{{.Username}}" required autofocus style="width:100%">
+                    <label style="display:block;font-weight:bold;margin-bottom:4px;color:#1e426b">Gebruikersnaam</label>
+                    <input type="text" name="username" value="{{.Username}}" required autofocus placeholder="admin" style="width:100%;padding:7px 9px">
                 </div>
                 <div class="mb-10">
-                    <label style="display:block;font-weight:bold;margin-bottom:3px">Wachtwoord</label>
-                    <input type="password" name="password" required style="width:100%">
+                    <label style="display:block;font-weight:bold;margin-bottom:4px;color:#1e426b">Wachtwoord</label>
+                    <input type="password" name="password" required placeholder="••••••••" style="width:100%;padding:7px 9px">
                 </div>
                 {{if .NeedTOTP}}
                 <div class="mb-10">
-                    <label style="display:block;font-weight:bold;margin-bottom:3px">2FA Authenticator Code (6 cijfers)</label>
-                    <input type="text" name="totp" placeholder="123456" autocomplete="one-time-code" style="width:100%">
+                    <label style="display:block;font-weight:bold;margin-bottom:4px;color:#1e426b">2FA Authenticator Code (6 cijfers)</label>
+                    <input type="text" name="totp" placeholder="123456" autocomplete="one-time-code" style="width:100%;padding:7px 9px">
                 </div>
                 {{end}}
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
-                    <span class="muted">{{.Hostname}}</span>
-                    <button type="submit" class="da-btn">Inloggen</button>
+                <div style="margin-top:16px">
+                    <button type="submit" class="da-btn" style="width:100%;justify-content:center;padding:8px 14px;font-size:12.5px">Inloggen op Control Panel</button>
                 </div>
             </form>
+        </div>
+        <div class="da-login-foot">
+            <span class="mono">{{.Hostname}}</span>
+            <span>Beveiligde HTTPS • Poort 2222</span>
         </div>
     </div>
 </div>

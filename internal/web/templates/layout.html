@@ -6,32 +6,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{.Title}} — ClassicPanel</title>
     <link rel="stylesheet" href="/static/enhanced.css">
+    <script src="/static/app.js" defer></script>
 </head>
 <body>
+{{iconSprite}}
+
 <header class="da-header">
-    <div class="da-brand">
-        <div class="da-logo-mark">CP</div>
+    <a href="/" class="da-brand">
+        <svg><use href="#i-logo"></use></svg>
         <div>
-            <a href="/" class="da-brand-title" style="text-decoration:none">ClassicPanel</a>
+            <span class="da-brand-title">ClassicPanel</span>
             <span class="da-brand-sub">Classic Enhanced Hosting Control Panel • v{{.PanelVersion}}</span>
         </div>
-    </div>
-    <nav class="da-top-nav">
-        <a href="/">Home</a>
-        <a href="{{.WebmailURL}}" target="_blank" rel="noopener">Webmail</a>
-        <a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener">phpMyAdmin</a>
-        <a href="/user/files">Files</a>
-        <a href="/account/security">Wachtwoord / 2FA</a>
+    </a>
+
+    <nav class="da-icon-bar">
+        <a href="/" class="da-icon-btn">
+            <svg><use href="#i-home"></use></svg>
+            <span>Home</span>
+        </a>
+        <a href="{{.WebmailURL}}" target="_blank" rel="noopener" class="da-icon-btn">
+            <svg><use href="#i-mail"></use></svg>
+            <span>Webmail</span>
+        </a>
+        <a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener" class="da-icon-btn">
+            <svg><use href="#i-database"></use></svg>
+            <span>phpMyAdmin</span>
+        </a>
+        <a href="/user/files" class="da-icon-btn">
+            <svg><use href="#i-folder"></use></svg>
+            <span>Files</span>
+        </a>
+        {{if eq .EffectiveUser.Role "admin"}}
+        <a href="/admin/services" class="da-icon-btn">
+            <svg><use href="#i-services"></use></svg>
+            <span>Services</span>
+        </a>
+        <a href="/admin/firewall" class="da-icon-btn">
+            <svg><use href="#i-firewall"></use></svg>
+            <span>Firewall</span>
+        </a>
+        {{end}}
+        <a href="/account/security" class="da-icon-btn">
+            <svg><use href="#i-key"></use></svg>
+            <span>Beveiliging</span>
+        </a>
         <form method="post" action="/logout" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <button type="submit" class="link-btn">Uitloggen ({{.Actor.Username}})</button>
+            <button type="submit" class="da-icon-btn da-icon-btn-logout">
+                <svg><use href="#i-logout"></use></svg>
+                <span>Uitloggen</span>
+            </button>
         </form>
     </nav>
 </header>
 
 {{if .Impersonating}}
 <div class="da-impersonate-bar">
-    <span><strong>Login As actief:</strong> Je beheert nu account <strong>{{.EffectiveUser.Username}}</strong> (via {{.Actor.Username}}).</span>
+    <span><strong>Login As actief:</strong> Je beheert nu account <strong>{{.EffectiveUser.Username}}</strong> (ingelogd via {{.Actor.Username}}).</span>
     <form method="post" action="/impersonate/stop" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <button type="submit" class="da-btn da-btn-sm">Terug naar {{.Actor.Username}}</button>
@@ -42,12 +74,15 @@
 <div class="da-subbar">
     <div class="da-breadcrumbs">
         <a href="/">Home</a>
-        &raquo; <span>{{.LevelLabel}}</span>
+        <span class="da-crumb-sep">&raquo;</span>
+        <strong>{{.LevelLabel}}</strong>
         {{if and (eq .ActiveLevel "user") .ActiveDomain}}
-            &raquo; <span>{{.ActiveDomain.Name}}</span>
+            <span class="da-crumb-sep">&raquo;</span>
+            <span>{{.ActiveDomain.Name}}</span>
         {{end}}
         {{if .Breadcrumb}}
-            &raquo; <span>{{.Breadcrumb}}</span>
+            <span class="da-crumb-sep">&raquo;</span>
+            <span>{{.Breadcrumb}}</span>
         {{end}}
     </div>
 
@@ -55,26 +90,42 @@
         {{if and (eq .ActiveLevel "user") .UserDomains}}
         <form method="post" action="/switch-domain" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <select name="domain_id" class="da-domain-select" onchange="this.form.submit()">
-                {{range .UserDomains}}
-                <option value="{{.ID}}" {{if and $.ActiveDomain (eq $.ActiveDomain.ID .ID)}}selected{{end}}>{{.Name}}</option>
-                {{end}}
-            </select>
+            <span class="da-domain-wrap">
+                <span>Domein:</span>
+                <select name="domain_id" class="da-domain-select" onchange="this.form.submit()">
+                    {{range .UserDomains}}
+                    <option value="{{.ID}}" {{if and $.ActiveDomain (eq $.ActiveDomain.ID .ID)}}selected{{end}}>{{.Name}}</option>
+                    {{end}}
+                </select>
+            </span>
         </form>
         {{end}}
 
         {{if eq .EffectiveUser.Role "admin"}}
-        <a href="/switch-level?level=admin" class="da-level-tab {{if eq .ActiveLevel "admin"}}active{{end}}">Admin Level</a>
+        <a href="/switch-level?level=admin" class="da-level-tab {{if eq .ActiveLevel "admin"}}active-admin{{end}}">
+            <span class="da-dot"></span> Admin Level
+        </a>
         {{end}}
         {{if or (eq .EffectiveUser.Role "admin") (eq .EffectiveUser.Role "reseller")}}
-        <a href="/switch-level?level=reseller" class="da-level-tab {{if eq .ActiveLevel "reseller"}}active{{end}}">Reseller Level</a>
+        <a href="/switch-level?level=reseller" class="da-level-tab {{if eq .ActiveLevel "reseller"}}active-reseller{{end}}">
+            <span class="da-dot"></span> Reseller Level
+        </a>
         {{end}}
-        <a href="/switch-level?level=user" class="da-level-tab {{if eq .ActiveLevel "user"}}active{{end}}">User Level</a>
+        <a href="/switch-level?level=user" class="da-level-tab {{if eq .ActiveLevel "user"}}active-user{{end}}">
+            <span class="da-dot"></span> User Level
+        </a>
     </div>
 </div>
 
 <div class="da-shell">
     <main>
+        {{if .Breadcrumb}}
+        <div class="da-page-toolbar">
+            <h1 class="da-page-title">{{.Title}}</h1>
+            <a href="/" class="da-btn da-btn-sec da-btn-sm">&larr; Terug naar {{.LevelLabel}} Overzicht</a>
+        </div>
+        {{end}}
+
         {{if .FlashOK}}
         <div class="da-flash da-flash-ok">{{.FlashOK}}</div>
         {{end}}
@@ -87,15 +138,17 @@
 
     <aside>
         <div class="da-box">
-            <div class="da-box-head">Access Level</div>
+            <div class="da-box-head">
+                <span class="da-box-head-left"><svg><use href="#i-admin"></use></svg> Access Level</span>
+            </div>
             <div class="da-box-body">
                 <div class="mb-10">
-                    Ingelogd als: <strong>{{.EffectiveUser.Username}}</strong>
+                    Ingelogd: <strong>{{.EffectiveUser.Username}}</strong>
                     <span class="da-badge da-badge-info">{{.EffectiveUser.Role}}</span><br>
-                    <span class="muted">Pakket: {{.EffectiveUser.PackageName}}</span><br>
-                    <span class="muted">IP: {{.EffectiveUser.IPAddress}}</span>
+                    <span class="muted">Pakket: <strong>{{.EffectiveUser.PackageName}}</strong></span><br>
+                    <span class="muted">IP-adres: <span class="mono">{{.EffectiveUser.IPAddress}}</span></span>
                 </div>
-                <div style="display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;flex-direction:column;gap:5px">
                     {{if eq .EffectiveUser.Role "admin"}}
                     <a href="/switch-level?level=admin" class="da-btn da-btn-sm {{if ne .ActiveLevel "admin"}}da-btn-sec{{end}}">Admin Level</a>
                     {{end}}
@@ -109,52 +162,93 @@
 
         {{if .Usage}}
         <div class="da-box">
-            <div class="da-box-head">Account Verbruik</div>
+            <div class="da-box-head">
+                <span class="da-box-head-left"><svg><use href="#i-lve"></use></svg> Account Verbruik</span>
+            </div>
             <div class="da-box-body">
+                {{$diskP := pct .Usage.DiskUsedMB .Usage.DiskQuotaMB}}
                 <div class="da-stat-row">
                     <div class="da-stat-label"><span>Schijfruimte</span><span>{{.Usage.DiskUsedMB}} / {{limitFmt .Usage.DiskQuotaMB}} MB</span></div>
-                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pct .Usage.DiskUsedMB .Usage.DiskQuotaMB}}%"></div></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass $diskP}}" style="width:{{$diskP}}%"></div></div>
                 </div>
+                {{$bwP := pct .Usage.BandwidthUsedMB .Usage.BandwidthMaxMB}}
                 <div class="da-stat-row">
                     <div class="da-stat-label"><span>Dataverkeer</span><span>{{.Usage.BandwidthUsedMB}} / {{limitFmt .Usage.BandwidthMaxMB}} MB</span></div>
-                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pct .Usage.BandwidthUsedMB .Usage.BandwidthMaxMB}}%"></div></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass $bwP}}" style="width:{{$bwP}}%"></div></div>
                 </div>
+                {{$domP := pctInt .Usage.Domains .Usage.MaxDomains}}
                 <div class="da-stat-row">
                     <div class="da-stat-label"><span>Domeinen</span><span>{{.Usage.Domains}} / {{limitInt .Usage.MaxDomains}}</span></div>
-                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pctInt .Usage.Domains .Usage.MaxDomains}}%"></div></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass $domP}}" style="width:{{$domP}}%"></div></div>
                 </div>
+                {{$mailP := pctInt .Usage.Emails .Usage.MaxEmails}}
                 <div class="da-stat-row">
                     <div class="da-stat-label"><span>E-mailaccounts</span><span>{{.Usage.Emails}} / {{limitInt .Usage.MaxEmails}}</span></div>
-                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pctInt .Usage.Emails .Usage.MaxEmails}}%"></div></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass $mailP}}" style="width:{{$mailP}}%"></div></div>
                 </div>
+                {{$dbP := pctInt .Usage.Databases .Usage.MaxDatabases}}
                 <div class="da-stat-row">
                     <div class="da-stat-label"><span>Databases</span><span>{{.Usage.Databases}} / {{limitInt .Usage.MaxDatabases}}</span></div>
-                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pctInt .Usage.Databases .Usage.MaxDatabases}}%"></div></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass $dbP}}" style="width:{{$dbP}}%"></div></div>
                 </div>
-                <div class="da-stat-row" style="margin-bottom:0">
-                    <div class="da-stat-label"><span>cgroups v2 Limieten</span><span>{{if gt .Usage.CPUQuotaPct 0}}{{.Usage.CPUQuotaPct}}% CPU{{else}}Onbeperkt{{end}} / {{if gt .Usage.MemoryMaxMB 0}}{{.Usage.MemoryMaxMB}}MB{{else}}∞{{end}}</span></div>
+                <div class="da-stat-row" style="margin-bottom:0;padding-top:4px;border-top:1px solid #e4edf7">
+                    <div class="da-stat-label"><span>LVE / cgroups v2</span><span class="mono">{{if gt .Usage.CPUQuotaPct 0}}{{.Usage.CPUQuotaPct}}% CPU{{else}}∞{{end}} / {{if gt .Usage.MemoryMaxMB 0}}{{.Usage.MemoryMaxMB}}MB{{else}}∞{{end}}</span></div>
                 </div>
             </div>
         </div>
         {{end}}
 
         <div class="da-box">
-            <div class="da-box-head">Server Status</div>
+            <div class="da-box-head">
+                <span class="da-box-head-left"><svg><use href="#i-sysinfo"></use></svg> Server Status</span>
+            </div>
             <div class="da-box-body" style="font-size:11px">
-                <div><strong>Host:</strong> {{.SysInfo.Hostname}}</div>
-                <div><strong>OS:</strong> {{.SysInfo.OSName}}</div>
-                <div><strong>Load:</strong> <span class="mono">{{.SysInfo.LoadAvg}}</span></div>
-                <div><strong>RAM:</strong> {{.SysInfo.MemUsedMB}} / {{.SysInfo.MemTotalMB}} MB</div>
-                <div><strong>Disk (/):</strong> {{printf "%.1f" .SysInfo.DiskUsedGB}} / {{printf "%.1f" .SysInfo.DiskTotalGB}} GB ({{.SysInfo.DiskPct}}%)</div>
-                <div><strong>PHP:</strong> {{join .SysInfo.PHPInstalled ", "}}</div>
-                <div class="mt-10"><span class="da-badge da-badge-ok">Open Source • Geen Licentielimiet</span></div>
+                <div class="mb-10">
+                    <div><strong>Host:</strong> <span class="mono">{{.SysInfo.Hostname}}</span></div>
+                    <div><strong>OS:</strong> {{.SysInfo.OSName}}</div>
+                    <div><strong>Load:</strong> <span class="mono">{{.SysInfo.LoadAvg}}</span> ({{.SysInfo.CPUCores}} cores)</div>
+                    <div><strong>PHP:</strong> <span class="mono">{{join .SysInfo.PHPInstalled ", "}}</span></div>
+                </div>
+                {{$memP := pct .SysInfo.MemUsedMB .SysInfo.MemTotalMB}}
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>RAM</span><span>{{.SysInfo.MemUsedMB}} / {{.SysInfo.MemTotalMB}} MB</span></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass $memP}}" style="width:{{$memP}}%"></div></div>
+                </div>
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>Schijf (/)</span><span>{{printf "%.1f" .SysInfo.DiskUsedGB}} / {{printf "%.1f" .SysInfo.DiskTotalGB}} GB ({{.SysInfo.DiskPct}}%)</span></div>
+                    <div class="da-bar"><div class="da-bar-fill {{barClass .SysInfo.DiskPct}}" style="width:{{.SysInfo.DiskPct}}%"></div></div>
+                </div>
+                <div class="mt-10"><span class="da-badge da-badge-ok">Open Source • Onbeperkte Licentie</span></div>
+            </div>
+        </div>
+
+        <div class="da-box">
+            <div class="da-box-head">
+                <span class="da-box-head-left"><svg><use href="#i-services"></use></svg> Snelle Acties</span>
+            </div>
+            <div class="da-box-body" style="padding:6px 10px">
+                <ul class="da-side-links">
+                    {{if eq .ActiveLevel "admin"}}
+                    <li><a href="/admin/users/new?role=user"><svg><use href="#i-user-add"></use></svg> Nieuw Hostingaccount</a></li>
+                    <li><a href="/admin/firewall"><svg><use href="#i-firewall"></use></svg> Firewall &amp; Fail2Ban IPS</a></li>
+                    <li><a href="/admin/antivirus"><svg><use href="#i-antivirus"></use></svg> Antivirus &amp; Malware Scan</a></li>
+                    <li><a href="/admin/cgroups"><svg><use href="#i-lve"></use></svg> LVE &amp; CageFS Monitor</a></li>
+                    <li><a href="/admin/updates"><svg><use href="#i-updates"></use></svg> Updates &amp; Multi-PHP</a></li>
+                    {{else}}
+                    <li><a href="/user/domains"><svg><use href="#i-domain"></use></svg> Domein Toevoegen</a></li>
+                    <li><a href="/user/ssl"><svg><use href="#i-ssl"></use></svg> Let's Encrypt SSL</a></li>
+                    <li><a href="/user/files"><svg><use href="#i-folder"></use></svg> File Manager</a></li>
+                    <li><a href="/user/email"><svg><use href="#i-mail"></use></svg> E-mailaccounts</a></li>
+                    <li><a href="/user/backups"><svg><use href="#i-backup"></use></svg> Backup Maken</a></li>
+                    {{end}}
+                </ul>
             </div>
         </div>
     </aside>
 </div>
 
 <footer class="da-footer">
-    ClassicPanel v{{.PanelVersion}} — Zelfstandige DirectAdmin-vervanger voor AlmaLinux / Rocky Linux 9 • Klassieke Enhanced Interface
+    <strong>ClassicPanel v{{.PanelVersion}}</strong> — Zelfstandige DirectAdmin-vervanger voor AlmaLinux / Rocky Linux 9 • Klassieke Enhanced Interface
 </footer>
 </body>
 </html>

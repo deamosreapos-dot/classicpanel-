@@ -1,0 +1,308 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <linearGradient id="gBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6aa6e8"/><stop offset="100%" stop-color="#285d9c"/>
+    </linearGradient>
+    <linearGradient id="gBlueLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a7d2ff"/><stop offset="100%" stop-color="#4c89ce"/>
+    </linearGradient>
+    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe27a"/><stop offset="100%" stop-color="#d99414"/>
+    </linearGradient>
+    <linearGradient id="gGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#74d680"/><stop offset="100%" stop-color="#228538"/>
+    </linearGradient>
+    <linearGradient id="gRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f27474"/><stop offset="100%" stop-color="#b52626"/>
+    </linearGradient>
+    <linearGradient id="gOrange" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffba5c"/><stop offset="100%" stop-color="#cc6a0e"/>
+    </linearGradient>
+    <linearGradient id="gPurple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a88beb"/><stop offset="100%" stop-color="#5d3ea8"/>
+    </linearGradient>
+    <linearGradient id="gSlate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9db0c7"/><stop offset="100%" stop-color="#4e627a"/>
+    </linearGradient>
+    <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5cd1cf"/><stop offset="100%" stop-color="#198185"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Brand Logo Shield -->
+  <symbol id="i-logo" viewBox="0 0 36 36">
+    <rect x="2" y="2" width="32" height="32" rx="6" fill="url(#gBlueLight)" stroke="#1a406e" stroke-width="1.5"/>
+    <path d="M18 6 L29 10.5 V18.5 C29 24.8 24.3 29.2 18 31 C11.7 29.2 7 24.8 7 18.5 V10.5 Z" fill="#ffffff" opacity="0.95"/>
+    <path d="M18 8.5 L26.5 12 V18.3 C26.5 23.3 22.8 26.8 18 28.4 C13.2 26.8 9.5 23.3 9.5 18.3 V12 Z" fill="url(#gBlue)"/>
+    <path d="M13 15 h10 v2.2 h-10 z M13 19.2 h10 v2.2 h-10 z" fill="#ffffff"/>
+    <circle cx="21.5" cy="16.1" r="0.9" fill="#74d680"/>
+    <circle cx="21.5" cy="20.3" r="0.9" fill="#ffe27a"/>
+  </symbol>
+
+  <!-- Home -->
+  <symbol id="i-home" viewBox="0 0 32 32">
+    <path d="M4 15 L16 4 L28 15 H24 V27 H19 V19 H13 V27 H8 V15 Z" fill="url(#gBlue)" stroke="#1b4370" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M16 4 L28 15 H25 L16 7 L7 15 H4 Z" fill="url(#gOrange)"/>
+  </symbol>
+
+  <!-- Users / Accounts -->
+  <symbol id="i-users" viewBox="0 0 32 32">
+    <circle cx="12" cy="11" r="5" fill="url(#gBlue)" stroke="#1d4978" stroke-width="1.2"/>
+    <path d="M4 26 C4 20.5 7.5 18 12 18 C16.5 18 20 20.5 20 26 Z" fill="url(#gBlue)" stroke="#1d4978" stroke-width="1.2"/>
+    <circle cx="22" cy="12" r="4" fill="url(#gGreen)" stroke="#1a632b" stroke-width="1.2"/>
+    <path d="M17 26 C17 21.8 19.4 19.5 22.5 19.5 C25.6 19.5 28 21.8 28 26 Z" fill="url(#gGreen)" stroke="#1a632b" stroke-width="1.2"/>
+  </symbol>
+
+  <!-- Add User / Reseller -->
+  <symbol id="i-user-add" viewBox="0 0 32 32">
+    <circle cx="13" cy="11" r="5" fill="url(#gOrange)" stroke="#8c4808" stroke-width="1.2"/>
+    <path d="M4 26 C4 20.5 8 18 13 18 C18 18 22 20.5 22 26 Z" fill="url(#gOrange)" stroke="#8c4808" stroke-width="1.2"/>
+    <circle cx="24" cy="22" r="6" fill="url(#gGreen)" stroke="#175e28" stroke-width="1.2"/>
+    <path d="M24 19 V25 M21 22 H27" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Admin Shield User -->
+  <symbol id="i-admin" viewBox="0 0 32 32">
+    <path d="M16 3 L27 7.5 V16 C27 22.5 22.2 27.2 16 29 C9.8 27.2 5 22.5 5 16 V7.5 Z" fill="url(#gBlue)" stroke="#193e69" stroke-width="1.3"/>
+    <circle cx="16" cy="12.5" r="3.5" fill="#fff"/>
+    <path d="M10.5 22 C10.5 18.8 13 17.2 16 17.2 C19 17.2 21.5 18.8 21.5 22 Z" fill="#ffe27a"/>
+  </symbol>
+
+  <!-- IP / Network -->
+  <symbol id="i-ip" viewBox="0 0 32 32">
+    <rect x="4" y="6" width="24" height="14" rx="2.5" fill="url(#gTeal)" stroke="#125e61" stroke-width="1.3"/>
+    <path d="M10 10 V16 M14 16 V10 H17.5 C19 10 19.5 11 19.5 12 C19.5 13 19 14 17.5 14 H14" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M16 20 V25 M8 25 H24" stroke="#3c5a7a" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="16" cy="25" r="2.2" fill="url(#gGold)" stroke="#8f6109" stroke-width="1"/>
+  </symbol>
+
+  <!-- Multi-Server Cluster -->
+  <symbol id="i-cluster" viewBox="0 0 32 32">
+    <rect x="3" y="4" width="11" height="10" rx="2" fill="url(#gBlue)" stroke="#1b4370" stroke-width="1.2"/>
+    <rect x="18" y="4" width="11" height="10" rx="2" fill="url(#gTeal)" stroke="#135d61" stroke-width="1.2"/>
+    <rect x="10.5" y="19" width="11" height="9" rx="2" fill="url(#gPurple)" stroke="#442a80" stroke-width="1.2"/>
+    <path d="M8.5 14 V17 H23.5 V14 M16 17 V19" stroke="#395778" stroke-width="1.8" fill="none"/>
+    <circle cx="6.5" cy="9" r="1.2" fill="#74d680"/><circle cx="21.5" cy="9" r="1.2" fill="#74d680"/><circle cx="14" cy="23.5" r="1.2" fill="#ffe27a"/>
+  </symbol>
+
+  <!-- DNS Globe -->
+  <symbol id="i-dns" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="12" fill="url(#gBlueLight)" stroke="#1d4c82" stroke-width="1.3"/>
+    <ellipse cx="16" cy="16" rx="6" ry="12" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+    <path d="M4.5 12 H27.5 M4.5 20 H27.5 M16 4 V28" stroke="#ffffff" stroke-width="1.2"/>
+  </symbol>
+
+  <!-- System Info -->
+  <symbol id="i-sysinfo" viewBox="0 0 32 32">
+    <rect x="4" y="5" width="24" height="18" rx="2.5" fill="url(#gSlate)" stroke="#334559" stroke-width="1.3"/>
+    <rect x="6.5" y="7.5" width="19" height="13" rx="1" fill="#1e3c5c"/>
+    <path d="M9 17 L13 13 L16 15.5 L21 10 L23 12" stroke="#74d680" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 26 H20 M16 23 V26" stroke="#455b73" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Services / Gears -->
+  <symbol id="i-services" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="9.5" fill="url(#gSlate)" stroke="#35485c" stroke-width="1.3" stroke-dasharray="4 2"/>
+    <circle cx="16" cy="16" r="7.5" fill="url(#gBlue)" stroke="#1b4370" stroke-width="1.2"/>
+    <circle cx="16" cy="16" r="3" fill="#ffffff"/>
+    <circle cx="25" cy="24" r="4.5" fill="url(#gGreen)" stroke="#185e29" stroke-width="1.1"/>
+    <path d="M23.5 24 L24.6 25.2 L26.8 22.8" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Backup / Transfer -->
+  <symbol id="i-backup" viewBox="0 0 32 32">
+    <rect x="4" y="13" width="24" height="14" rx="2.5" fill="url(#gGold)" stroke="#94620a" stroke-width="1.3"/>
+    <rect x="7" y="19" width="18" height="4" rx="1" fill="#fff" opacity="0.85"/>
+    <circle cx="22" cy="21" r="1.2" fill="#228538"/>
+    <path d="M16 4 V14 M11.5 9.5 L16 14 L20.5 9.5" stroke="#1e5694" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- DirectAdmin Import -->
+  <symbol id="i-da-import" viewBox="0 0 32 32">
+    <rect x="4" y="6" width="24" height="20" rx="3" fill="url(#gBlue)" stroke="#1b4370" stroke-width="1.3"/>
+    <path d="M10 16 H22 M17 11 L22 16 L17 21" stroke="#ffe27a" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Brute Force / Alert -->
+  <symbol id="i-bfm" viewBox="0 0 32 32">
+    <path d="M16 4 L29 26 H3 Z" fill="url(#gOrange)" stroke="#944b08" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M16 12 V19" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="16" cy="22.8" r="1.5" fill="#ffffff"/>
+  </symbol>
+
+  <!-- Firewall Brick Wall / Shield -->
+  <symbol id="i-firewall" viewBox="0 0 32 32">
+    <rect x="3" y="6" width="26" height="20" rx="2" fill="url(#gRed)" stroke="#7d1919" stroke-width="1.3"/>
+    <path d="M3 12.5 H29 M3 19.5 H29 M12 6 V12.5 M21 6 V12.5 M8 12.5 V19.5 M17 12.5 V19.5 M25 12.5 V19.5 M12 19.5 V26 M21 19.5 V26" stroke="#ffd4d4" stroke-width="1.3"/>
+  </symbol>
+
+  <!-- Antivirus / Malware Shield -->
+  <symbol id="i-antivirus" viewBox="0 0 32 32">
+    <path d="M16 3 L27 7.5 V16 C27 22.8 22.3 27.3 16 29 C9.7 27.3 5 22.8 5 16 V7.5 Z" fill="url(#gGreen)" stroke="#18612a" stroke-width="1.3"/>
+    <path d="M11 16.5 L14.5 20 L21.5 12.5" stroke="#ffffff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Updates -->
+  <symbol id="i-updates" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="12" fill="url(#gTeal)" stroke="#135d61" stroke-width="1.3"/>
+    <path d="M16 22 V10 M11 15 L16 10 L21 15" stroke="#ffffff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Settings / Wrench -->
+  <symbol id="i-settings" viewBox="0 0 32 32">
+    <rect x="4" y="5" width="24" height="22" rx="3" fill="url(#gSlate)" stroke="#334659" stroke-width="1.3"/>
+    <path d="M9 11 H23 M9 16 H23 M9 21 H23" stroke="#e4eef8" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="13" cy="11" r="2.2" fill="url(#gGold)"/>
+    <circle cx="20" cy="16" r="2.2" fill="url(#gGreen)"/>
+    <circle cx="14" cy="21" r="2.2" fill="url(#gBlueLight)"/>
+  </symbol>
+
+  <!-- Audit Log -->
+  <symbol id="i-logs" viewBox="0 0 32 32">
+    <rect x="6" y="4" width="20" height="24" rx="2" fill="#ffffff" stroke="#3a608a" stroke-width="1.5"/>
+    <path d="M10 10 H22 M10 15 H22 M10 20 H18" stroke="#4d79ab" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="23" cy="23" r="5" fill="url(#gBlue)" stroke="#1b4370" stroke-width="1.2"/>
+    <path d="M21 23 H25 M23 21 V25" stroke="#fff" stroke-width="1.5"/>
+  </symbol>
+
+  <!-- LVE / CPU Chip (CloudLinux) -->
+  <symbol id="i-lve" viewBox="0 0 32 32">
+    <rect x="8" y="8" width="16" height="16" rx="2.5" fill="url(#gPurple)" stroke="#422a7d" stroke-width="1.3"/>
+    <rect x="11.5" y="11.5" width="9" height="9" rx="1" fill="#e9e1ff"/>
+    <path d="M12 4 V8 M16 4 V8 M20 4 V8 M12 24 V28 M16 24 V28 M20 24 V28 M4 12 H8 M4 16 H8 M4 20 H8 M24 12 H28 M24 16 H28 M24 20 H28" stroke="#4c6480" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Packages -->
+  <symbol id="i-packages" viewBox="0 0 32 32">
+    <path d="M16 4 L28 10 L16 16 L4 10 Z" fill="url(#gGold)" stroke="#94620a" stroke-width="1.2"/>
+    <path d="M4 10 V22 L16 28 V16 Z" fill="url(#gOrange)" stroke="#944b08" stroke-width="1.2"/>
+    <path d="M28 10 V22 L16 28 V16 Z" fill="#d9891c" stroke="#944b08" stroke-width="1.2"/>
+  </symbol>
+
+  <!-- PHP -->
+  <symbol id="i-php" viewBox="0 0 32 32">
+    <ellipse cx="16" cy="16" rx="13.5" ry="9.5" fill="url(#gPurple)" stroke="#3c2675" stroke-width="1.4"/>
+    <text x="16" y="19.5" text-anchor="middle" fill="#ffffff" font-family="Verdana,sans-serif" font-size="10.5" font-weight="bold">PHP</text>
+  </symbol>
+
+  <!-- SSL Padlock -->
+  <symbol id="i-ssl" viewBox="0 0 32 32">
+    <path d="M10.5 14 V10.5 C10.5 7 13 5 16 5 C19 5 21.5 7 21.5 10.5 V14" fill="none" stroke="#4c627a" stroke-width="2.6"/>
+    <rect x="6.5" y="13.5" width="19" height="14" rx="2.5" fill="url(#gGreen)" stroke="#185e29" stroke-width="1.3"/>
+    <circle cx="16" cy="19.5" r="2" fill="#ffe27a"/>
+    <path d="M16 21.5 V24" stroke="#ffe27a" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Security / Key -->
+  <symbol id="i-key" viewBox="0 0 32 32">
+    <circle cx="11" cy="14" r="6" fill="url(#gGold)" stroke="#94620a" stroke-width="1.3"/>
+    <circle cx="11" cy="14" r="2.2" fill="#ffffff"/>
+    <path d="M16.5 14 H28 V18.5 H25 V16.5 H22 V19 H19.5 V16.5 H16.5 Z" fill="url(#gGold)" stroke="#94620a" stroke-width="1.1" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Domain -->
+  <symbol id="i-domain" viewBox="0 0 32 32">
+    <rect x="3" y="5" width="26" height="22" rx="2.5" fill="#ffffff" stroke="#2c5c94" stroke-width="1.5"/>
+    <rect x="3" y="5" width="26" height="6" rx="2" fill="url(#gBlue)"/>
+    <circle cx="7" cy="8" r="1.2" fill="#ffba5c"/><circle cx="10.5" cy="8" r="1.2" fill="#74d680"/>
+    <text x="16" y="21" text-anchor="middle" fill="#285d9c" font-family="Verdana,sans-serif" font-size="9" font-weight="bold">www</text>
+  </symbol>
+
+  <!-- Subdomains -->
+  <symbol id="i-subdomain" viewBox="0 0 32 32">
+    <rect x="4" y="4" width="16" height="11" rx="2" fill="url(#gBlue)" stroke="#1b4370" stroke-width="1.2"/>
+    <rect x="12" y="17" width="16" height="11" rx="2" fill="url(#gTeal)" stroke="#135d61" stroke-width="1.2"/>
+    <path d="M9 15 V22 H12" stroke="#3a5b80" stroke-width="2" fill="none"/>
+  </symbol>
+
+  <!-- Pointers / Redirect -->
+  <symbol id="i-redirect" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="12" fill="url(#gOrange)" stroke="#944b08" stroke-width="1.3"/>
+    <path d="M10 16 H21 M16.5 11.5 L21.5 16 L16.5 20.5" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Database / MySQL -->
+  <symbol id="i-database" viewBox="0 0 32 32">
+    <ellipse cx="16" cy="8" rx="10" ry="3.8" fill="url(#gBlueLight)" stroke="#1b4678" stroke-width="1.3"/>
+    <path d="M6 8 V24 C6 26.2 10.5 28 16 28 C21.5 28 26 26.2 26 24 V8" fill="url(#gBlue)" stroke="#1b4678" stroke-width="1.3"/>
+    <path d="M6 13.5 C6 15.6 10.5 17.2 16 17.2 C21.5 17.2 26 15.6 26 13.5 M6 19 C6 21.1 10.5 22.7 16 22.7 C21.5 22.7 26 21.1 26 19" fill="none" stroke="#b9daff" stroke-width="1.3"/>
+  </symbol>
+
+  <!-- File Manager Folder -->
+  <symbol id="i-folder" viewBox="0 0 32 32">
+    <path d="M3 9 C3 7.5 4.2 6.5 5.5 6.5 H12.5 L15 9.5 H26.5 C27.8 9.5 29 10.6 29 12 V24.5 C29 25.8 27.8 27 26.5 27 H5.5 C4.2 27 3 25.8 3 24.5 Z" fill="url(#gGold)" stroke="#94620a" stroke-width="1.3"/>
+    <path d="M4 13 H28" stroke="#fff3c4" stroke-width="1.2"/>
+  </symbol>
+
+  <!-- FTP -->
+  <symbol id="i-ftp" viewBox="0 0 32 32">
+    <path d="M3 10 H13 L15 12.5 H29 V26 H3 Z" fill="url(#gBlue)" stroke="#1a4370" stroke-width="1.3"/>
+    <path d="M12 20 V15 M9.5 17.5 L12 15 L14.5 17.5 M20 15 V20 M17.5 17.5 L20 20 L22.5 17.5" stroke="#ffe27a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Protected Dir -->
+  <symbol id="i-protect" viewBox="0 0 32 32">
+    <path d="M3 9 H13 L15 11.5 H27 V25 H3 Z" fill="url(#gGold)" stroke="#94620a" stroke-width="1.2"/>
+    <rect x="17" y="16" width="11" height="10" rx="2" fill="url(#gRed)" stroke="#7d1919" stroke-width="1.2"/>
+    <path d="M19.5 16 V13.5 C19.5 11.8 21 11 22.5 11 C24 11 25.5 11.8 25.5 13.5 V16" fill="none" stroke="#455b73" stroke-width="1.8"/>
+  </symbol>
+
+  <!-- Email -->
+  <symbol id="i-mail" viewBox="0 0 32 32">
+    <rect x="3" y="7" width="26" height="18" rx="2.5" fill="url(#gBlueLight)" stroke="#1b487a" stroke-width="1.3"/>
+    <path d="M4 8.5 L16 17.5 L28 8.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Forwarder -->
+  <symbol id="i-forward" viewBox="0 0 32 32">
+    <rect x="3" y="8" width="20" height="14" rx="2" fill="url(#gBlue)" stroke="#1a4270" stroke-width="1.2"/>
+    <path d="M4 9.5 L13 15.5 L22 9.5" fill="none" stroke="#fff" stroke-width="1.5"/>
+    <path d="M17 20 H28 M24 16 L28.5 20 L24 24" stroke="#228538" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Autoresponder -->
+  <symbol id="i-auto" viewBox="0 0 32 32">
+    <rect x="3" y="8" width="22" height="15" rx="2" fill="url(#gTeal)" stroke="#135d61" stroke-width="1.2"/>
+    <path d="M4 9.5 L14 16 L24 9.5" fill="none" stroke="#fff" stroke-width="1.5"/>
+    <circle cx="24" cy="23" r="5.5" fill="url(#gGold)" stroke="#8f6109" stroke-width="1.2"/>
+    <path d="M24 20 V23.2 L26 24.5" stroke="#5c3a04" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Cron Clock -->
+  <symbol id="i-cron" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="12" fill="#ffffff" stroke="#2d5f99" stroke-width="2.2"/>
+    <circle cx="16" cy="16" r="9.5" fill="#eef5fc"/>
+    <path d="M16 9.5 V16 L20.5 19" stroke="#cc6a0e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="16" cy="16" r="1.8" fill="#1e4b7d"/>
+  </symbol>
+
+  <!-- Git -->
+  <symbol id="i-git" viewBox="0 0 32 32">
+    <rect x="5" y="5" width="22" height="22" rx="4" transform="rotate(45 16 16)" fill="url(#gOrange)" stroke="#944608" stroke-width="1.3"/>
+    <circle cx="16" cy="11" r="2.2" fill="#fff"/>
+    <circle cx="16" cy="21" r="2.2" fill="#fff"/>
+    <circle cx="21" cy="16" r="2.2" fill="#fff"/>
+    <path d="M16 13 V19 M17.5 12.5 L19.5 14.5" stroke="#fff" stroke-width="1.8"/>
+  </symbol>
+
+  <!-- Redis / Cache -->
+  <symbol id="i-redis" viewBox="0 0 32 32">
+    <ellipse cx="16" cy="22" rx="11" ry="4" fill="url(#gRed)" stroke="#7a1818" stroke-width="1.2"/>
+    <ellipse cx="16" cy="16" rx="11" ry="4" fill="url(#gRed)" stroke="#7a1818" stroke-width="1.2"/>
+    <ellipse cx="16" cy="10" rx="11" ry="4" fill="#ff8f8f" stroke="#7a1818" stroke-width="1.2"/>
+    <path d="M14 8 L19 10 L15 12" fill="#fff"/>
+  </symbol>
+
+  <!-- Node / Python Apps -->
+  <symbol id="i-apps" viewBox="0 0 32 32">
+    <rect x="4" y="5" width="24" height="22" rx="3" fill="#23374d" stroke="#152436" stroke-width="1.3"/>
+    <path d="M9 13 L13.5 16.5 L9 20" stroke="#74d680" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 20 H23" stroke="#ffe27a" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Logout -->
+  <symbol id="i-logout" viewBox="0 0 32 32">
+    <path d="M14 6 H7 C5.8 6 5 6.8 5 8 V24 C5 25.2 5.8 26 7 26 H14" fill="none" stroke="#ffd4d4" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M13 16 H26 M21.5 11.5 L26.5 16 L21.5 20.5" stroke="#ff9494" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>

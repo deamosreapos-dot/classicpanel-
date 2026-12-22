@@ -52,11 +52,63 @@ fail() {
 }
 on_err() {
     local ec=$?
+    echo "" >&2
     echo -e "\033[1;31m[FOUT]\033[0m Installatie gestopt op regel $1 (exit code ${ec}). Laatste 30 regels van ${LOG_FILE}:" >&2
     tail -n 30 "${LOG_FILE}" 2>/dev/null >&2 || true
     exit "${ec}"
 }
 trap 'on_err $LINENO' ERR
+
+phase() {
+    local cur="$1"
+    local total="$2"
+    local title="$3"
+    local pct=$(( cur * 100 / total ))
+    echo "" | tee -a "${LOG_FILE}"
+    echo -e "\033[1;36m================================================================================\033[0m"
+    echo -e "\033[1;34m[Stap ${cur}/${total} — ${pct}%]\033[0m \033[1m${title}\033[0m" | tee -a "${LOG_FILE}"
+    echo -e "\033[1;36m================================================================================\033[0m"
+}
+
+run_step() {
+    local desc="$1"
+    shift
+    local start_ts
+    start_ts="$(date +%s)"
+    echo ">>> ${desc}" >>"${LOG_FILE}"
+
+    "$@" >>"${LOG_FILE}" 2>&1 &
+    local pid=$!
+    local spin='|/-\'
+    local i=0
+    while kill -0 "${pid}" 2>/dev/null; do
+        local elapsed=$(( $(date +%s) - start_ts ))
+        local raw_line
+        raw_line="$(awk 'NF{line=$0} END{print line}' "${LOG_FILE}" 2>/dev/null | tr -dc '[:print:]' || true)"
+        local short_line="${raw_line:0:42}"
+        local short_desc="${desc:0:36}"
+        printf "\r\033[1;34m  [%c]\033[0m %3ds | %-36s | %-42s" \
+            "${spin:i%4:1}" "${elapsed}" "${short_desc}" "${short_line}"
+        i=$((i + 1))
+        sleep 0.5
+    done
+
+    local ec=0
+    wait "${pid}" || ec=$?
+    local total=$(( $(date +%s) - start_ts ))
+    if [[ "${ec}" -eq 0 ]]; then
+        printf "\r\033[1;32m  [OK ]\033[0m (%3ds) %-82s\n" "${total}" "${desc}"
+    else
+        printf "\r\033[1;31m  [ERR]\033[0m (%3ds) %-82s\n" "${total}" "${desc}"
+        return "${ec}"
+    fi
+}
+
+go_in_dir() {
+    local dir="$1"
+    shift
+    (cd "${dir}" && go "$@")
+}
 
 usage() {
     cat <<EOF
@@ -136,67 +188,74 @@ fi
 [[ -n "${ADMIN_PASS}" ]] || ADMIN_PASS="$(openssl rand -hex 10)"
 
 log "Hostname: ${SERVER_HOSTNAME} | IP: ${SERVER_IP} | Modus: ${MODE}"
-log "Installatiestap 1/9: Repositories (CRB, EPEL, Remi, Rspamd) configureren..."
+phase 1 9 "Repositories (CRB, EPEL, Remi, Rspamd) & basistools configureren"
 
-dnf -y install --allowerasing dnf-plugins-core wget tar zstd git openssl cronie firewalld policycoreutils-python-utils >>"${LOG_FILE}" 2>&1
-dnf config-manager --set-enabled crb >>"${LOG_FILE}" 2>&1 || true
-dnf -y install epel-release >>"${LOG_FILE}" 2>&1
+run_step "Basistools installeren (git, tar, zstd, firewalld)" \
+    dnf -y install --allowerasing dnf-plugins-core wget tar zstd git openssl cronie firewalld policycoreutils-python-utils
+run_step "CRB repository inschakelen" dnf config-manager --set-enabled crb || true
+run_step "EPEL repository installeren" dnf -y install epel-release
 
 if ! rpm -q remi-release >/dev/null 2>&1; then
-    dnf -y install "https://rpms.remirepo.net/enterprise/remi-release-${EL_VER}.rpm" >>"${LOG_FILE}" 2>&1
+    run_step "Remi Multi-PHP repository installeren" \
+        dnf -y install "https://rpms.remirepo.net/enterprise/remi-release-${EL_VER}.rpm"
 fi
 
 if [[ "${SKIP_MAIL}" != "1" && ! -f /etc/yum.repos.d/rspamd.repo ]]; then
-    curl -fsSL "https://rspamd.com/rpm-stable/centos-${EL_VER}/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo || \
-        curl -fsSL "https://rspamd.com/rpm-stable/centos-9/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo
+    run_step "Rspamd repository toevoegen" \
+        curl -fsSL "https://rspamd.com/rpm-stable/centos-${EL_VER}/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo || \
+        run_step "Rspamd centos-9 fallback repository" \
+            curl -fsSL "https://rspamd.com/rpm-stable/centos-9/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo
 fi
 
-dnf makecache >>"${LOG_FILE}" 2>&1
+run_step "DNF pakketcache verversen" dnf makecache
 
-log "Installatiestap 2/9: Webserver (Nginx + Apache httpd), MariaDB, BIND 9, Pure-FTPd, Certbot, Node.js, Python, Fail2Ban, ClamAV en Valkey installeren..."
-dnf -y install --allowerasing \
+phase 2 9 "Webserver, MariaDB, BIND 9, Pure-FTPd, Node.js, Fail2Ban, ClamAV & Valkey"
+run_step "Nginx, Apache, MariaDB, BIND, FTP, Certbot, Node.js" \
+    dnf -y install --allowerasing \
     nginx httpd mod_ssl httpd-tools \
     mariadb-server mariadb \
     bind bind-utils \
     pure-ftpd \
     certbot python3-certbot-nginx \
-    nodejs npm python3 python3-pip >>"${LOG_FILE}" 2>&1
+    nodejs npm python3 python3-pip
 
-dnf -y install fail2ban fail2ban-firewalld >>"${LOG_FILE}" 2>&1 || warn "Fail2Ban niet volledig kunnen installeren."
-dnf -y install clamav clamd clamav-update >>"${LOG_FILE}" 2>&1 || warn "ClamAV niet volledig kunnen installeren (Go webshell-scanner blijft actief)."
-dnf -y install --allowerasing phpMyAdmin >>"${LOG_FILE}" 2>&1 || warn "phpMyAdmin niet kunnen installeren (optioneel)."
+run_step "Fail2Ban IPS installeren" dnf -y install fail2ban fail2ban-firewalld || warn "Fail2Ban niet volledig kunnen installeren."
+run_step "ClamAV antivirus installeren" dnf -y install clamav clamd clamav-update || warn "ClamAV niet volledig kunnen installeren (Go webshell-scanner blijft actief)."
+run_step "phpMyAdmin installeren" dnf -y install --allowerasing phpMyAdmin || warn "phpMyAdmin niet kunnen installeren (optioneel)."
 
 # Valkey (RHEL 9.5+/EPEL) met automatische fallback naar Redis
 VALKEY_BIN="/usr/bin/valkey-server"
-if dnf -y install valkey >>"${LOG_FILE}" 2>&1; then
+if run_step "Valkey (Redis) installeren" dnf -y install valkey; then
     VALKEY_BIN="$(command -v valkey-server || echo /usr/bin/valkey-server)"
 else
-    dnf -y install redis >>"${LOG_FILE}" 2>&1
+    run_step "Redis (fallback) installeren" dnf -y install redis
     VALKEY_BIN="$(command -v redis-server || echo /usr/bin/redis-server)"
 fi
 
-log "Installatiestap 3/9: Remi Multi-PHP (${PHP_VERSIONS}) installeren..."
+phase 3 9 "Remi Multi-PHP (${PHP_VERSIONS}) installeren"
 for ver in ${PHP_VERSIONS}; do
     short="${ver//./}"
-    log "  -> php${short}-php-fpm + extensies..."
-    dnf -y install \
+    run_step "PHP ${ver} (php${short}-php-fpm + extensies)" \
+        dnf -y install \
         "php${short}-php-fpm" "php${short}-php-cli" "php${short}-php-common" \
         "php${short}-php-mysqlnd" "php${short}-php-mbstring" "php${short}-php-xml" \
         "php${short}-php-gd" "php${short}-php-intl" "php${short}-php-zip" \
         "php${short}-php-opcache" "php${short}-php-bcmath" "php${short}-php-soap" \
-        "php${short}-php-pecl-redis6" >>"${LOG_FILE}" 2>&1 || warn "Kon PHP ${ver} niet volledig installeren."
+        "php${short}-php-pecl-redis6" || warn "Kon PHP ${ver} niet volledig installeren."
     systemctl enable --now "php${short}-php-fpm" >>"${LOG_FILE}" 2>&1 || true
 done
 
 if [[ "${SKIP_MAIL}" != "1" ]]; then
-    log "Installatiestap 4/9: E-mailstack (Postfix + Dovecot + Rspamd + Roundcube) installeren..."
-    dnf -y install postfix dovecot dovecot-pigeonhole rspamd roundcubemail >>"${LOG_FILE}" 2>&1 || \
-        dnf -y install postfix dovecot dovecot-pigeonhole rspamd >>"${LOG_FILE}" 2>&1
+    phase 4 9 "E-mailstack (Postfix + Dovecot + Rspamd + Roundcube)"
+    run_step "Postfix, Dovecot, Rspamd & Roundcube installeren" \
+        dnf -y install postfix dovecot dovecot-pigeonhole rspamd roundcubemail || \
+        run_step "Postfix, Dovecot & Rspamd (zonder Roundcube)" \
+            dnf -y install postfix dovecot dovecot-pigeonhole rspamd
 else
-    log "Installatiestap 4/9: E-mailstack overgeslagen (--skip-mail)."
+    phase 4 9 "E-mailstack overgeslagen (--skip-mail)"
 fi
 
-log "Installatiestap 5/9: Mappenstructuur, Apache (127.0.0.1:8080), Nginx, MariaDB, BIND, Pure-FTPd en Valkey configureren..."
+phase 5 9 "Services, Nginx/Apache, MariaDB, BIND, Mail, cgroups v2 & Fail2Ban configureren"
 mkdir -p \
     "${INSTALL_DIR}" "${CONF_DIR}/ssl/domains" "${CONF_DIR}/mail" "${CONF_DIR}/valkey" \
     "${CONF_DIR}/php-fpm" "${CONF_DIR}/apps" \
@@ -550,20 +609,21 @@ EOF
     fi
 fi
 
-log "Installatiestap 6/9: SELinux booleans en Firewalld poorten configureren..."
+phase 6 9 "SELinux booleans en Firewalld poorten configureren"
 if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" != "Disabled" ]]; then
-    setsebool -P httpd_can_network_connect 1 httpd_unified 1 httpd_read_user_content 1 \
-        ftpd_full_access 1 named_write_master_zones 1 >>"${LOG_FILE}" 2>&1 || true
+    run_step "SELinux booleans voor web, FTP & DNS instellen" \
+        setsebool -P httpd_can_network_connect 1 httpd_unified 1 httpd_read_user_content 1 \
+        ftpd_full_access 1 named_write_master_zones 1 || true
     semanage port -a -t http_port_t -p tcp 8080 >>"${LOG_FILE}" 2>&1 || true
 fi
 
-systemctl enable --now firewalld >>"${LOG_FILE}" 2>&1
+run_step "Firewalld starten en poorten openzetten" systemctl enable --now firewalld
 for p in 21/tcp 22/tcp 25/tcp 53/tcp 53/udp 80/tcp 110/tcp 143/tcp 443/tcp 465/tcp 587/tcp 993/tcp 995/tcp 2222/tcp 35000-35999/tcp; do
     firewall-cmd --permanent --add-port="${p}" >/dev/null 2>&1 || true
 done
 firewall-cmd --reload >/dev/null 2>&1 || true
 
-log "Installatiestap 7/9: ClassicPanel binary installeren (modus: ${MODE})..."
+phase 7 9 "ClassicPanel binary bouwen/installeren (modus: ${MODE})"
 ARCH="$(uname -m)"
 case "${ARCH}" in
     x86_64) GOARCH="amd64" ;;
@@ -579,10 +639,10 @@ ensure_go() {
         log "Go gevonden: ${cur}"
         return 0
     fi
-    log "Go ${GO_VERSION} downloaden (official Linux ${GOARCH})..."
-    curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${GOARCH}.tar.gz" -o /tmp/go.tar.gz
+    run_step "Go ${GO_VERSION} (${GOARCH}) downloaden" \
+        curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${GOARCH}.tar.gz" -o /tmp/go.tar.gz
     rm -rf /usr/local/go
-    tar -C /usr/local -xzf /tmp/go.tar.gz
+    run_step "Go ${GO_VERSION} uitpakken in /usr/local/go" tar -C /usr/local -xzf /tmp/go.tar.gz
     rm -f /tmp/go.tar.gz
     export PATH="/usr/local/go/bin:${PATH}"
 }
@@ -591,9 +651,8 @@ if [[ "${MODE}" == "release" ]]; then
     [[ -n "${RELEASE_REPO}" ]] || fail "Geef --release-repo <owner/repo> op."
     ASSET="classicpanel-linux-${GOARCH}"
     BASE_URL="https://github.com/${RELEASE_REPO}/releases/latest/download"
-    log "Downloaden van ${BASE_URL}/${ASSET} + SHA256SUMS..."
-    curl -fsSL "${BASE_URL}/${ASSET}" -o "${INSTALL_DIR}/classicpanel.new"
-    curl -fsSL "${BASE_URL}/SHA256SUMS" -o /tmp/classicpanel.SHA256SUMS
+    run_step "Binary downloaden (${ASSET})" curl -fsSL "${BASE_URL}/${ASSET}" -o "${INSTALL_DIR}/classicpanel.new"
+    run_step "SHA256SUMS downloaden" curl -fsSL "${BASE_URL}/SHA256SUMS" -o /tmp/classicpanel.SHA256SUMS
     (cd "${INSTALL_DIR}" && grep " ${ASSET}$" /tmp/classicpanel.SHA256SUMS | sed "s| ${ASSET}$| classicpanel.new|" | sha256sum -c -) || \
         fail "SHA-256 controle van gedownloade binary mislukt!"
     chmod 755 "${INSTALL_DIR}/classicpanel.new"
@@ -604,10 +663,10 @@ else
     if [[ "${MODE}" == "git" ]]; then
         [[ -n "${GIT_REPO}" ]] || fail "Geef --repo <git-url> op."
         if [[ -d "${SRC_DIR}/.git" ]]; then
-            git -C "${SRC_DIR}" pull --ff-only >>"${LOG_FILE}" 2>&1
+            run_step "Git repository bijwerken (${SRC_DIR})" git -C "${SRC_DIR}" pull --ff-only
         else
             rm -rf "${SRC_DIR}"
-            git clone "${GIT_REPO}" "${SRC_DIR}" >>"${LOG_FILE}" 2>&1
+            run_step "Git repository klonen" git clone "${GIT_REPO}" "${SRC_DIR}"
         fi
         BUILD_DIR="${SRC_DIR}"
     else
@@ -616,19 +675,15 @@ else
         cp -a "${LOCAL_ROOT}/." "${SRC_DIR}/"
         BUILD_DIR="${SRC_DIR}"
     fi
-    log "ClassicPanel compileren in ${BUILD_DIR} (modules worden online opgehaald via proxy.golang.org)..."
-    (
-        cd "${BUILD_DIR}"
-        go mod tidy >>"${LOG_FILE}" 2>&1
-        go build -trimpath -o "${INSTALL_DIR}/classicpanel.new" ./cmd/classicpanel >>"${LOG_FILE}" 2>&1
-    )
+    run_step "Go modules ophalen (go mod tidy)" go_in_dir "${BUILD_DIR}" mod tidy
+    run_step "ClassicPanel compileren (go build)" go_in_dir "${BUILD_DIR}" build -trimpath -o "${INSTALL_DIR}/classicpanel.new" ./cmd/classicpanel
     chmod 755 "${INSTALL_DIR}/classicpanel.new"
     mv "${INSTALL_DIR}/classicpanel.new" "${INSTALL_DIR}/classicpanel"
 fi
 
 ln -sf "${INSTALL_DIR}/classicpanel" /usr/local/bin/classicpanel
 
-log "Installatiestap 8/9: ClassicPanel config.json, systemd service en alle hosting-services starten..."
+phase 8 9 "ClassicPanel initialiseren & alle hosting-services starten"
 if [[ ! -f "${CONF_DIR}/config.json" ]]; then
     CLUSTER_SECRET="$(openssl rand -hex 24)"
     UPDATE_REPO_VAL="${RELEASE_REPO}"
@@ -672,6 +727,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+Environment="PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 ExecStart=${INSTALL_DIR}/classicpanel --config ${CONF_DIR}/config.json
 Restart=always
 RestartSec=3
@@ -691,9 +747,8 @@ systemctl enable --now fail2ban >>"${LOG_FILE}" 2>&1 || warn "Service fail2ban k
 systemctl enable --now classicpanel-ftp-scan >>"${LOG_FILE}" 2>&1 || true
 
 if [[ "${ENABLE_CLAMD}" == "1" ]]; then
-    log "Server heeft ${TOTAL_RAM_MB} MB RAM -> ClamAV definities ophalen (freshclam) en clamd@scan + Rspamd Mail AV activeren..."
-    freshclam >>"${LOG_FILE}" 2>&1 || true
-    systemctl enable --now clamav-freshclam clamd@scan >>"${LOG_FILE}" 2>&1 || warn "clamd@scan kon nog niet gestart worden."
+    run_step "ClamAV virusdefinities ophalen (freshclam)" freshclam || true
+    run_step "ClamAV daemon (clamd@scan) starten" systemctl enable --now clamav-freshclam clamd@scan || warn "clamd@scan kon nog niet gestart worden."
 else
     log "Server heeft ${TOTAL_RAM_MB} MB RAM (of --skip-clamav) -> Go PHP/Webshell scanner actief; clamd@scan staat uit om RAM te besparen (in te schakelen in Admin UI)."
 fi
@@ -704,10 +759,10 @@ if [[ "${SKIP_MAIL}" != "1" ]]; then
     done
 fi
 
-systemctl enable --now classicpanel >>"${LOG_FILE}" 2>&1
+run_step "ClassicPanel daemon starten" systemctl enable --now classicpanel
 sleep 2
 
-log "Installatiestap 9/9: Healthcheck uitvoeren op https://127.0.0.1:2222/api/health..."
+phase 9 9 "Healthcheck op https://127.0.0.1:2222/api/health"
 if curl -kfsS https://127.0.0.1:2222/api/health >/dev/null 2>&1; then
     log "Healthcheck OK!"
 else

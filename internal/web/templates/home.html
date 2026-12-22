@@ -1,131 +1,355 @@
 {{define "home_admin"}}
-<div class="da-cat-grid">
-    <div class="da-box">
-        <div class="da-box-head">Server Manager</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/admin/users"><span class="da-ico">U</span>Show All Users</a></li>
-                <li><a href="/admin/users/new?role=reseller"><span class="da-ico">R</span>Create Reseller</a></li>
-                <li><a href="/admin/users/new?role=admin"><span class="da-ico">A</span>Create Administrator</a></li>
-                <li><a href="/admin/ips"><span class="da-ico">IP</span>IP Management</a></li>
-                <li><a href="/admin/cluster"><span class="da-ico">MS</span>Multi-Server Setup</a></li>
-                <li><a href="/admin/dns"><span class="da-ico">DN</span>DNS Administration</a></li>
-                <li><a href="/admin/sysinfo"><span class="da-ico">SI</span>System Information</a></li>
-                <li><a href="/admin/services"><span class="da-ico">SV</span>Service Monitor</a></li>
-            </ul>
+<div class="da-kpi-strip">
+    <div class="da-kpi">
+        <div class="da-kpi-title">Server Load &amp; CPU</div>
+        <div class="da-kpi-val mono">{{.SysInfo.LoadAvg}}</div>
+        <div class="da-kpi-sub">{{.SysInfo.CPUCores}} CPU cores • {{.SysInfo.Uptime}}</div>
+    </div>
+    <div class="da-kpi kpi-green">
+        <div class="da-kpi-title">Geheugen (RAM)</div>
+        {{$mp := pct .SysInfo.MemUsedMB .SysInfo.MemTotalMB}}
+        <div class="da-kpi-val">{{.SysInfo.MemUsedMB}} / {{.SysInfo.MemTotalMB}} MB</div>
+        <div class="da-bar"><div class="da-bar-fill {{barClass $mp}}" style="width:{{$mp}}%"></div></div>
+    </div>
+    <div class="da-kpi kpi-orange">
+        <div class="da-kpi-title">Schijfruimte (/)</div>
+        <div class="da-kpi-val">{{printf "%.1f" .SysInfo.DiskUsedGB}} / {{printf "%.1f" .SysInfo.DiskTotalGB}} GB</div>
+        <div class="da-bar"><div class="da-bar-fill {{barClass .SysInfo.DiskPct}}" style="width:{{.SysInfo.DiskPct}}%"></div></div>
+    </div>
+    <div class="da-kpi kpi-purple">
+        <div class="da-kpi-title">Multi-PHP &amp; Licentie</div>
+        <div class="da-kpi-val">{{len .SysInfo.PHPInstalled}} PHP-versies</div>
+        <div class="da-kpi-sub">{{join .SysInfo.PHPInstalled ", "}} • Geen limiet</div>
+    </div>
+</div>
+
+<div class="da-search-bar">
+    <strong>Snel zoeken:</strong>
+    <input type="text" id="daTileFilter" placeholder="Filter functies... bijv. firewall, antivirus, backup, dns, php, cloudlinux, user">
+</div>
+
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-admin"></use></svg> Server Manager</span>
+        <span class="da-box-head-sub">Accounts, IP's, DNS, Cluster &amp; Services</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/admin/users" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-users"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Show All Users</span><span class="da-tile-desc">Alle accounts, Login As &amp; schorsen</span></span>
+            </a>
+            <a href="/admin/users/new?role=reseller" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-user-add"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Create Reseller</span><span class="da-tile-desc">Nieuw reseller-account aanmaken</span></span>
+            </a>
+            <a href="/admin/users/new?role=admin" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-admin"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Create Administrator</span><span class="da-tile-desc">Extra beheerder toevoegen</span></span>
+            </a>
+            <a href="/admin/ips" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-ip"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">IP Management</span><span class="da-tile-desc">Server-, shared- en eigen IP's</span></span>
+            </a>
+            <a href="/admin/cluster" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-cluster"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Multi-Server Setup</span><span class="da-tile-desc">HMAC-beveiligde DNS-clustering</span></span>
+            </a>
+            <a href="/admin/dns" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-dns"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">DNS Administration</span><span class="da-tile-desc">Alle BIND 9 zones op server</span></span>
+            </a>
+            <a href="/admin/services" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-services"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Service Monitor</span><span class="da-tile-desc">Nginx, Apache, Mail, DB, PHP beheren</span></span>
+            </a>
+            <a href="/admin/sysinfo" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-sysinfo"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">System Information</span><span class="da-tile-desc">OS, kernel, load, RAM &amp; schijf</span></span>
+            </a>
+            <a href="/admin/settings" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-settings"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Administrator Settings</span><span class="da-tile-desc">Hostname, NS1/NS2, Webstack &amp; SSL</span></span>
+            </a>
         </div>
     </div>
+</div>
 
-    <div class="da-box">
-        <div class="da-box-head">Admin Tools</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/admin/backups"><span class="da-ico">BK</span>Admin Backup / Transfer</a></li>
-                <li><a href="/admin/da-import"><span class="da-ico">DA</span>DirectAdmin Backup Importer</a></li>
-                <li><a href="/admin/bfm"><span class="da-ico">BF</span>Brute Force Monitor</a></li>
-                <li><a href="/admin/firewall"><span class="da-ico">FW</span>Firewall &amp; IPS (CSF-vervanger)</a></li>
-                <li><a href="/admin/antivirus"><span class="da-ico">AV</span>Antivirus &amp; Malware Scanner</a></li>
-                <li><a href="/admin/updates"><span class="da-ico">UP</span>OS, Multi-PHP &amp; Panel Updates</a></li>
-                <li><a href="/admin/settings"><span class="da-ico">CF</span>Administrator Settings</a></li>
-                <li><a href="/admin/audit"><span class="da-ico">LG</span>Audit Logboek</a></li>
-            </ul>
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-firewall"></use></svg> Beveiliging, Firewall &amp; Admin Tools</span>
+        <span class="da-box-head-sub">CSF-vervanger, Antivirus, Backups &amp; DirectAdmin Migratie</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/admin/firewall" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-firewall"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Firewall &amp; IPS (CSF)</span><span class="da-tile-desc">Poorten, Allow/Deny, Fail2Ban &amp; DDoS</span></span>
+            </a>
+            <a href="/admin/antivirus" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-antivirus"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Antivirus &amp; Malware</span><span class="da-tile-desc">ClamAV, Rspamd Mail AV &amp; Quarantaine</span></span>
+            </a>
+            <a href="/admin/bfm" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-bfm"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Brute Force Monitor</span><span class="da-tile-desc">Mislukte logins &amp; IP-blokkades</span></span>
+            </a>
+            <a href="/admin/backups" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-backup"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Admin Backup / Transfer</span><span class="da-tile-desc">Volledige server- en user-backups</span></span>
+            </a>
+            <a href="/admin/da-import" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-da-import"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">DirectAdmin Importer</span><span class="da-tile-desc">Importeer DA .tar.gz / .tar.zst backups</span></span>
+            </a>
+            <a href="/admin/updates" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-updates"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">OS, PHP &amp; Panel Updates</span><span class="da-tile-desc">DNF, Remi PHP &amp; 1-klik Git/Rollback</span></span>
+            </a>
+            <a href="/admin/audit" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-logs"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Audit Logboek</span><span class="da-tile-desc">Overzicht van alle beheeracties</span></span>
+            </a>
         </div>
     </div>
+</div>
 
-    <div class="da-box" style="grid-column: 1 / -1">
-        <div class="da-box-head">Extra Features (Pro Pack &amp; CloudLinux-vervanger — 100% Licentievrij)</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/admin/cgroups"><span class="da-ico">LV</span>LVE Manager, CageFS &amp; MariaDB Governor</a></li>
-                <li><a href="/admin/packages"><span class="da-ico">PK</span>Manage Packages (LVE / IOPS / DB Limieten)</a></li>
-                <li><a href="/admin/updates#php"><span class="da-ico">PH</span>Remi Multi-PHP Beheer (8.1–8.5)</a></li>
-                <li><a href="/admin/cluster"><span class="da-ico">CL</span>Multi-Server DNS Clustering</a></li>
-                <li><a href="/admin/settings#ssl"><span class="da-ico">TL</span>Panel SSL / Let's Encrypt (:2222)</a></li>
-                <li><a href="/account/security"><span class="da-ico">2F</span>2FA &amp; API Login Keys</a></li>
-            </ul>
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-lve"></use></svg> CloudLinux-vervanger &amp; Pro Pack (Licentievrij)</span>
+        <span class="da-box-head-sub">LVE cgroups v2, CageFS, MariaDB Governor &amp; Pakketten</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/admin/cgroups" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-lve"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">LVE &amp; CageFS Manager</span><span class="da-tile-desc">CPU/RAM/IOPS, Cage &amp; MariaDB Governor</span></span>
+            </a>
+            <a href="/admin/packages" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-packages"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Manage Packages</span><span class="da-tile-desc">Hostingpakketten, LVE &amp; DB-limieten</span></span>
+            </a>
+            <a href="/admin/updates#php" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-php"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Remi Multi-PHP Beheer</span><span class="da-tile-desc">PHP 8.1 t/m 8.5 installeren via RPM</span></span>
+            </a>
+            <a href="/admin/settings#ssl" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-ssl"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Panel SSL (:2222)</span><span class="da-tile-desc">Let's Encrypt certificaat voor panel</span></span>
+            </a>
+            <a href="/account/security" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-key"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">2FA &amp; Login Keys</span><span class="da-tile-desc">TOTP authenticator &amp; API-sleutels</span></span>
+            </a>
         </div>
     </div>
 </div>
 {{end}}
 
 {{define "home_reseller"}}
-<div class="da-cat-grid">
-    <div class="da-box">
-        <div class="da-box-head">Account Management</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/reseller/users/new"><span class="da-ico">+</span>Add New User</a></li>
-                <li><a href="/reseller/users"><span class="da-ico">U</span>List Users</a></li>
-                <li><a href="/reseller/packages"><span class="da-ico">PK</span>Manage User Packages</a></li>
-                <li><a href="/account/security"><span class="da-ico">PW</span>Change Password &amp; 2FA</a></li>
-            </ul>
+<div class="da-search-bar">
+    <strong>Snel zoeken:</strong>
+    <input type="text" id="daTileFilter" placeholder="Filter reseller-functies... bijv. user, pakket, backup, ip">
+</div>
+
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-users"></use></svg> Account Management</span>
+        <span class="da-box-head-sub">Klantaccounts en pakketten beheren</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/reseller/users/new" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-user-add"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Add New User</span><span class="da-tile-desc">Nieuw klantaccount + eerste domein</span></span>
+            </a>
+            <a href="/reseller/users" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-users"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">List Users</span><span class="da-tile-desc">Overzicht klanten, Login As &amp; status</span></span>
+            </a>
+            <a href="/reseller/packages" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-packages"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Manage User Packages</span><span class="da-tile-desc">Quota's, cgroups &amp; limieten instellen</span></span>
+            </a>
+            <a href="/account/security" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-key"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Password &amp; 2FA</span><span class="da-tile-desc">Wachtwoord, 2FA en API Login Keys</span></span>
+            </a>
         </div>
     </div>
+</div>
 
-    <div class="da-box">
-        <div class="da-box-head">Reseller Tools</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/admin/ips"><span class="da-ico">IP</span>IP Management</a></li>
-                <li><a href="/admin/backups"><span class="da-ico">BK</span>Manage User Backups</a></li>
-                <li><a href="/admin/da-import"><span class="da-ico">DA</span>Import DirectAdmin Backup</a></li>
-                <li><a href="/admin/cgroups"><span class="da-ico">CG</span>Resource Overzicht (cgroups)</a></li>
-            </ul>
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-backup"></use></svg> Reseller Tools</span>
+        <span class="da-box-head-sub">IP's, Backups, DirectAdmin-import &amp; Resources</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/admin/ips" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-ip"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">IP Management</span><span class="da-tile-desc">Toegewezen IP-adressen bekijken</span></span>
+            </a>
+            <a href="/admin/backups" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-backup"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Manage User Backups</span><span class="da-tile-desc">Klantbackups maken &amp; beheren</span></span>
+            </a>
+            <a href="/admin/da-import" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-da-import"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">DirectAdmin Importer</span><span class="da-tile-desc">Klant migreren uit DA backup</span></span>
+            </a>
+            <a href="/admin/cgroups" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-lve"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">LVE Resource Monitor</span><span class="da-tile-desc">Live CPU/RAM/CageFS verbruik</span></span>
+            </a>
         </div>
     </div>
 </div>
 {{end}}
 
 {{define "home_user"}}
-<div class="da-cat-grid">
-    <div class="da-box">
-        <div class="da-box-head">Your Account</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/user/domains"><span class="da-ico">DM</span>Domain Setup</a></li>
-                <li><a href="/user/subdomains"><span class="da-ico">SB</span>Subdomain Management</a></li>
-                <li><a href="/user/pointers"><span class="da-ico">PT</span>Domain Pointers</a></li>
-                <li><a href="/user/redirects"><span class="da-ico">RD</span>Site Redirection</a></li>
-                <li><a href="/user/databases"><span class="da-ico">DB</span>MySQL / MariaDB Management</a></li>
-                <li><a href="/user/files"><span class="da-ico">FM</span>File Manager</a></li>
-                <li><a href="/user/ftp"><span class="da-ico">FT</span>FTP Management</a></li>
-                <li><a href="/user/protected"><span class="da-ico">PR</span>Password Protected Dirs</a></li>
-                <li><a href="/user/backups"><span class="da-ico">BK</span>Create / Restore Backups</a></li>
-                <li><a href="/user/logs"><span class="da-ico">LG</span>Site Summary / Logs</a></li>
-            </ul>
+<div class="da-search-bar">
+    <strong>Snel zoeken:</strong>
+    <input type="text" id="daTileFilter" placeholder="Filter functies... bijv. domein, mail, ssl, php, mysql, dns, git, redis, cron">
+</div>
+
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-domain"></use></svg> Your Account</span>
+        <span class="da-box-head-sub">Domeinen, Bestanden, Databases, FTP &amp; Backups</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/user/domains" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-domain"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Domain Setup</span><span class="da-tile-desc">Domeinen toevoegen &amp; beheren</span></span>
+            </a>
+            <a href="/user/subdomains" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-subdomain"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Subdomain Management</span><span class="da-tile-desc">Subdomeinen &amp; mappen aanmaken</span></span>
+            </a>
+            <a href="/user/pointers" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-dns"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Domain Pointers</span><span class="da-tile-desc">Extra domein-aliases koppelen</span></span>
+            </a>
+            <a href="/user/redirects" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-redirect"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Site Redirection</span><span class="da-tile-desc">301 / 302 URL-doorverwijzingen</span></span>
+            </a>
+            <a href="/user/databases" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-database"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">MySQL / MariaDB</span><span class="da-tile-desc">Databases, gebruikers &amp; phpMyAdmin</span></span>
+            </a>
+            <a href="/user/files" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-folder"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">File Manager</span><span class="da-tile-desc">Bestanden bewerken, upload &amp; mappen</span></span>
+            </a>
+            <a href="/user/ftp" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-ftp"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">FTP Management</span><span class="da-tile-desc">Pure-FTPd accounts beheren</span></span>
+            </a>
+            <a href="/user/protected" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-protect"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Protected Directories</span><span class="da-tile-desc">Mappen beveiligen met wachtwoord</span></span>
+            </a>
+            <a href="/user/backups" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-backup"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Create / Restore Backups</span><span class="da-tile-desc">Account-backup maken (.tar.gz)</span></span>
+            </a>
+            <a href="/user/logs" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-logs"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Site Summary / Logs</span><span class="da-tile-desc">Access- en error-logs bekijken</span></span>
+            </a>
         </div>
     </div>
+</div>
 
-    <div class="da-box">
-        <div class="da-box-head">E-Mail Management</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/user/email"><span class="da-ico">@</span>E-Mail Accounts</a></li>
-                <li><a href="/user/email#forwarders"><span class="da-ico">FW</span>Forwarders</a></li>
-                <li><a href="/user/email#autoresponders"><span class="da-ico">AR</span>Autoresponders</a></li>
-                <li><a href="/user/email#dkim"><span class="da-ico">DK</span>DKIM / SPF / DMARC</a></li>
-                <li><a href="{{.WebmailURL}}" target="_blank" rel="noopener"><span class="da-ico">WM</span>Webmail (Roundcube)</a></li>
-            </ul>
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-mail"></use></svg> E-Mail Management</span>
+        <span class="da-box-head-sub">Mailboxen, Forwarders, Autoresponders, DKIM &amp; Webmail</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/user/email" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-mail"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">E-Mail Accounts</span><span class="da-tile-desc">Mailboxen &amp; opslagquota beheren</span></span>
+            </a>
+            <a href="/user/email#forwarders" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-forward"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Forwarders</span><span class="da-tile-desc">E-mail automatisch doorsturen</span></span>
+            </a>
+            <a href="/user/email#autoresponders" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-auto"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Autoresponders</span><span class="da-tile-desc">Afwezigheidsberichten instellen</span></span>
+            </a>
+            <a href="/user/email#dkim" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-antivirus"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">DKIM / SPF / DMARC</span><span class="da-tile-desc">2048-bit Rspamd DKIM-sleutels</span></span>
+            </a>
+            <a href="{{.WebmailURL}}" target="_blank" rel="noopener" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-dns"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Webmail (Roundcube)</span><span class="da-tile-desc">Direct e-mail lezen in browser</span></span>
+            </a>
         </div>
     </div>
+</div>
 
-    <div class="da-box" style="grid-column: 1 / -1">
-        <div class="da-box-head">Advanced Features, Pro Tools &amp; CloudLinux-equivalenten</div>
-        <div class="da-box-body">
-            <ul class="da-link-list">
-                <li><a href="/user/php"><span class="da-ico">PH</span>PHP Version &amp; Custom Web Config</a></li>
-                <li><a href="/user/php-selector"><span class="da-ico">IN</span>Select PHP Options (php.ini)</a></li>
-                <li><a href="/user/resources"><span class="da-ico">LV</span>Resource Usage &amp; LVE Faults</a></li>
-                <li><a href="/user/antivirus"><span class="da-ico">AV</span>Malware &amp; Virus Scanner</a></li>
-                <li><a href="/user/apps"><span class="da-ico">AP</span>Setup Node.js / Python App</a></li>
-                <li><a href="/user/ssl"><span class="da-ico">SS</span>SSL Certificates (Let's Encrypt)</a></li>
-                <li><a href="/user/dns"><span class="da-ico">DN</span>DNS Management</a></li>
-                <li><a href="/user/cron"><span class="da-ico">CR</span>Cron Jobs</a></li>
-                <li><a href="/user/git"><span class="da-ico">GT</span>Git Repositories &amp; Deploy</a></li>
-                <li><a href="/user/redis"><span class="da-ico">RD</span>Redis / Valkey Instance</a></li>
-                <li><a href="/account/security"><span class="da-ico">LK</span>Login Keys &amp; 2FA</a></li>
-                <li><a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener"><span class="da-ico">PM</span>phpMyAdmin</a></li>
-            </ul>
+<div class="da-box da-cat-section">
+    <div class="da-box-head">
+        <span class="da-box-head-left"><svg><use href="#i-php"></use></svg> Advanced Features, CloudLinux &amp; Pro Tools</span>
+        <span class="da-box-head-sub">Multi-PHP, SSL, DNS, LVE Resources, Malware, Git, Redis &amp; Apps</span>
+    </div>
+    <div class="da-box-body">
+        <div class="da-tile-grid">
+            <a href="/user/php" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-php"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">PHP Version &amp; Web Stack</span><span class="da-tile-desc">Kies PHP 8.1–8.5 &amp; Nginx/Apache</span></span>
+            </a>
+            <a href="/user/php-selector" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-settings"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Select PHP Options</span><span class="da-tile-desc">memory_limit, upload &amp; php.ini</span></span>
+            </a>
+            <a href="/user/ssl" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-ssl"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">SSL Certificates</span><span class="da-tile-desc">Gratis Let's Encrypt &amp; Custom SSL</span></span>
+            </a>
+            <a href="/user/dns" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-dns"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">DNS Management</span><span class="da-tile-desc">A, AAAA, CNAME, MX, TXT, CAA</span></span>
+            </a>
+            <a href="/user/resources" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-lve"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Resource Usage (LVE)</span><span class="da-tile-desc">CPU, RAM, CageFS &amp; Faults historie</span></span>
+            </a>
+            <a href="/user/antivirus" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-antivirus"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Malware Scanner</span><span class="da-tile-desc">Scan website op webshells &amp; virussen</span></span>
+            </a>
+            <a href="/user/apps" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-apps"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Node.js / Python App</span><span class="da-tile-desc">Eigen apps draaien achter Nginx</span></span>
+            </a>
+            <a href="/user/git" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-git"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Git Deployment</span><span class="da-tile-desc">Deploy keys, branches &amp; webhooks</span></span>
+            </a>
+            <a href="/user/redis" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-redis"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Redis / Valkey Cache</span><span class="da-tile-desc">Privé Unix-socket object cache</span></span>
+            </a>
+            <a href="/user/cron" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-cron"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">Cron Jobs</span><span class="da-tile-desc">Geplande taken automatiseren</span></span>
+            </a>
+            <a href="/account/security" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-key"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">2FA &amp; Login Keys</span><span class="da-tile-desc">Wachtwoord, TOTP &amp; API sleutels</span></span>
+            </a>
+            <a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener" class="da-tile">
+                <span class="da-tile-icon"><svg><use href="#i-database"></use></svg></span>
+                <span class="da-tile-text"><span class="da-tile-title">phpMyAdmin</span><span class="da-tile-desc">Databasebeheer in browser</span></span>
+            </a>
         </div>
     </div>
 </div>

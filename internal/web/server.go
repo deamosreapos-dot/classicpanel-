@@ -82,7 +82,20 @@ var pageNames = []string{
 }
 
 func NewServer(cfg *config.Config, cfgPath string, st *store.Store, drv sysops.SystemDriver) (*Server, error) {
+	iconBytes, _ := AssetsFS.ReadFile("static/icons.svg")
+	iconSpriteHTML := template.HTML(iconBytes)
+
 	funcMap := template.FuncMap{
+		"iconSprite": func() template.HTML { return iconSpriteHTML },
+		"barClass": func(p int) string {
+			if p >= 90 {
+				return "crit"
+			}
+			if p >= 70 {
+				return "warn"
+			}
+			return "ok"
+		},
 		"limitFmt": func(v int64) string {
 			if v <= 0 {
 				return "∞"

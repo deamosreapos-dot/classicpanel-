@@ -172,8 +172,13 @@ func (m *Manager) UpdateFromGitSource(srcDir string) (string, error) {
 		return string(outPull), fmt.Errorf("git pull mislukt: %w", err)
 	}
 	tmpBin := filepath.Join(os.TempDir(), "classicpanel-build-new")
-	buildCmd := exec.Command("go", "build", "-trimpath", "-o", tmpBin, "./cmd/classicpanel")
+	goBin := "go"
+	if _, serr := os.Stat("/usr/local/go/bin/go"); serr == nil {
+		goBin = "/usr/local/go/bin/go"
+	}
+	buildCmd := exec.Command(goBin, "build", "-trimpath", "-o", tmpBin, "./cmd/classicpanel")
 	buildCmd.Dir = srcDir
+	buildCmd.Env = append(os.Environ(), "PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root")
 	outBuild, err := buildCmd.CombinedOutput()
 	if err != nil {
 		return string(outPull) + "\n" + string(outBuild), fmt.Errorf("go build mislukt: %w", err)

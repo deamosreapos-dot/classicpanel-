@@ -255,6 +255,18 @@ def check_templates_and_routes() -> None:
     if not missing_posts and not missing_gets:
         ok(f"All {len(form_actions)} POST actions and {len(get_links)} GET routes match server.go")
 
+    # Verify all SVG <use href="#i-..."> references exist in static/icons.svg
+    svg_text = (ROOT / "internal/web/static/icons.svg").read_text(encoding="utf-8")
+    defined_icons = set(re.findall(r'id="(i-[^"]+)"', svg_text))
+    used_icons: set[str] = set()
+    for tf in sorted(tmpl_dir.glob("*.html")):
+        used_icons.update(re.findall(r'href="#(i-[^"]+)"', tf.read_text(encoding="utf-8")))
+    missing_icons = used_icons - defined_icons
+    if missing_icons:
+        err(f"Templates reference missing SVG icon IDs: {sorted(missing_icons)}")
+    else:
+        ok(f"All {len(used_icons)} referenced SVG icons exist in icons.svg ({len(defined_icons)} total)")
+
 
 def check_installer() -> None:
     sh = ROOT / "installer/install-alma9.sh"
