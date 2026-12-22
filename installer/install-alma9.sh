@@ -32,8 +32,13 @@ PHP_VERSIONS="8.2 8.3 8.4"
 SKIP_MAIL="0"
 CLAMAV_MODE="auto"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOCAL_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    LOCAL_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+else
+    SCRIPT_DIR="${PWD}"
+    LOCAL_ROOT="${PWD}"
+fi
 
 log() {
     echo -e "\033[1;34m[ClassicPanel]\033[0m $*" | tee -a "${LOG_FILE}"
@@ -45,6 +50,13 @@ fail() {
     echo -e "\033[1;31m[FOUT]\033[0m $*" | tee -a "${LOG_FILE}" >&2
     exit 1
 }
+on_err() {
+    local ec=$?
+    echo -e "\033[1;31m[FOUT]\033[0m Installatie gestopt op regel $1 (exit code ${ec}). Laatste 30 regels van ${LOG_FILE}:" >&2
+    tail -n 30 "${LOG_FILE}" 2>/dev/null >&2 || true
+    exit "${ec}"
+}
+trap 'on_err $LINENO' ERR
 
 usage() {
     cat <<EOF
@@ -121,12 +133,12 @@ if [[ -z "${SERVER_IP}" ]]; then
 fi
 [[ -n "${NS1}" ]] || NS1="ns1.${SERVER_HOSTNAME}"
 [[ -n "${NS2}" ]] || NS2="ns2.${SERVER_HOSTNAME}"
-[[ -n "${ADMIN_PASS}" ]] || ADMIN_PASS="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 16)"
+[[ -n "${ADMIN_PASS}" ]] || ADMIN_PASS="$(openssl rand -hex 10)"
 
 log "Hostname: ${SERVER_HOSTNAME} | IP: ${SERVER_IP} | Modus: ${MODE}"
 log "Installatiestap 1/9: Repositories (CRB, EPEL, Remi, Rspamd) configureren..."
 
-dnf -y install dnf-plugins-core curl wget tar zstd git openssl cronie firewalld policycoreutils-python-utils >>"${LOG_FILE}" 2>&1
+dnf -y install --allowerasing dnf-plugins-core wget tar zstd git openssl cronie firewalld policycoreutils-python-utils >>"${LOG_FILE}" 2>&1
 dnf config-manager --set-enabled crb >>"${LOG_FILE}" 2>&1 || true
 dnf -y install epel-release >>"${LOG_FILE}" 2>&1
 
@@ -142,16 +154,17 @@ fi
 dnf makecache >>"${LOG_FILE}" 2>&1
 
 log "Installatiestap 2/9: Webserver (Nginx + Apache httpd), MariaDB, BIND 9, Pure-FTPd, Certbot, Node.js, Python, Fail2Ban, ClamAV en Valkey installeren..."
-dnf -y install \
+dnf -y install --allowerasing \
     nginx httpd mod_ssl httpd-tools \
     mariadb-server mariadb \
     bind bind-utils \
     pure-ftpd \
     certbot python3-certbot-nginx \
-    nodejs npm python3 python3-pip \
-    fail2ban fail2ban-firewalld \
-    clamav clamd clamav-update \
-    phpMyAdmin >>"${LOG_FILE}" 2>&1
+    nodejs npm python3 python3-pip >>"${LOG_FILE}" 2>&1
+
+dnf -y install fail2ban fail2ban-firewalld >>"${LOG_FILE}" 2>&1 || warn "Fail2Ban niet volledig kunnen installeren."
+dnf -y install clamav clamd clamav-update >>"${LOG_FILE}" 2>&1 || warn "ClamAV niet volledig kunnen installeren (Go webshell-scanner blijft actief)."
+dnf -y install --allowerasing phpMyAdmin >>"${LOG_FILE}" 2>&1 || warn "phpMyAdmin niet kunnen installeren (optioneel)."
 
 # Valkey (RHEL 9.5+/EPEL) met automatische fallback naar Redis
 VALKEY_BIN="/usr/bin/valkey-server"
@@ -255,6 +268,37 @@ ServerSignature Off
 </VirtualHost>
 EOF
 
+# --- Nginx schone hoofdconfiguratie (voorkomt default_server conflict op AlmaLinux 9) ---
+if [[ -f /etc/nginx/nginx.conf && ! -f /etc/nginx/nginx.conf.classicpanel.bak ]]; then
+    cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.classicpanel.bak
+fi
+cat >/etc/nginx/nginx.conf <<'EOF'
+user nginx;
+worker_processes auto;
+error_log /var/log/nginx/error.log notice;
+pid /run/nginx.pid;
+include /usr/share/nginx/modules/*.conf;
+
+events {
+    worker_connections 2048;
+}
+
+http {
+    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                      '$status $body_bytes_sent "$http_referer" '
+                      '"$http_user_agent" "$http_x_forwarded_for"';
+    access_log  /var/log/nginx/access.log  main;
+    sendfile            on;
+    tcp_nopush          on;
+    keepalive_timeout   65;
+    types_hash_max_size 4096;
+    include             /etc/nginx/mime.types;
+    default_type        application/octet-stream;
+    include /etc/nginx/conf.d/*.conf;
+    include /etc/nginx/conf.d/classicpanel/*.conf;
+}
+EOF
+
 # --- Nginx reverse proxy basisconfig + DDoS / Rate Limiting ---
 cat >/etc/nginx/conf.d/00-classicpanel-base.conf <<'EOF'
 client_max_body_size 128M;
@@ -294,14 +338,11 @@ server {
     }
 }
 EOF
-if ! grep -q "classicpanel/\*.conf" /etc/nginx/nginx.conf; then
-    sed -i '/include \/etc\/nginx\/conf.d\/\*\.conf;/a \    include /etc/nginx/conf.d/classicpanel/*.conf;' /etc/nginx/nginx.conf
-fi
 
 # --- MariaDB beveiligen + panel admin credentials opslaan ---
 systemctl enable --now mariadb >>"${LOG_FILE}" 2>&1
 if [[ ! -f "${CONF_DIR}/mariadb.cnf" ]]; then
-    DB_ROOT_PASS="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)"
+    DB_ROOT_PASS="$(openssl rand -hex 16)"
     mysql -u root <<SQL >>"${LOG_FILE}" 2>&1 || true
 ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
 DELETE FROM mysql.user WHERE User='';
@@ -641,9 +682,12 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-for svc in httpd nginx named pure-ftpd crond fail2ban; do
+mkdir -p /var/log/nginx
+touch /var/log/nginx/error.log
+for svc in httpd nginx named pure-ftpd crond; do
     systemctl enable --now "${svc}" >>"${LOG_FILE}" 2>&1 || warn "Service ${svc} kon niet gestart worden (controleer log)."
 done
+systemctl enable --now fail2ban >>"${LOG_FILE}" 2>&1 || warn "Service fail2ban kon niet gestart worden."
 systemctl enable --now classicpanel-ftp-scan >>"${LOG_FILE}" 2>&1 || true
 
 if [[ "${ENABLE_CLAMD}" == "1" ]]; then
