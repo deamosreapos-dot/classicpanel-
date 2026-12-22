@@ -245,6 +245,8 @@ def check_templates_and_routes() -> None:
 
     # Check routes
     registered_get = set(re.findall(r'HandleFunc\("GET\s+([^"]+)"', srv_src))
+    if "/{$}" in registered_get:
+        registered_get.add("/")
     registered_post = set(re.findall(r'HandleFunc\("POST\s+([^"]+)"', srv_src))
     missing_posts = form_actions - registered_post
     missing_gets = get_links - registered_get

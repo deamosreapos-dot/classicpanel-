@@ -231,6 +231,8 @@ func swapBinaryAndRestart(exePath string, newBin []byte) (string, error) {
 	if err := os.Rename(newPath, exePath); err != nil {
 		return "", err
 	}
+	_ = exec.Command("restorecon", exePath).Run()
+	_ = exec.Command("chcon", "-t", "bin_t", exePath).Run()
 	go func() {
 		time.Sleep(800 * time.Millisecond)
 		_ = exec.Command("systemctl", "restart", "classicpanel").Run()

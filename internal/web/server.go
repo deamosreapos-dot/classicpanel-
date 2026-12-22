@@ -225,7 +225,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /logout", s.withAuth(s.handleLogout))
 
 	// Navigation & Impersonation
-	s.mux.HandleFunc("GET /", s.withAuth(s.handleHome))
+	s.mux.HandleFunc("GET /{$}", s.withAuth(s.handleHome))
 	s.mux.HandleFunc("GET /switch-level", s.withAuth(s.handleSwitchLevel))
 	s.mux.HandleFunc("POST /switch-domain", s.withAuth(s.handleSwitchDomain))
 	s.mux.HandleFunc("POST /impersonate", s.withAuth(s.handleImpersonateStart))

@@ -377,6 +377,7 @@ fi
 cat >/etc/nginx/nginx.conf <<'EOF'
 user nginx;
 worker_processes auto;
+worker_rlimit_nofile 8192;
 error_log /var/log/nginx/error.log notice;
 pid /run/nginx.pid;
 include /usr/share/nginx/modules/*.conf;
@@ -832,26 +833,29 @@ EOF
 systemctl daemon-reload
 mkdir -p /var/log/nginx
 touch /var/log/nginx/error.log
-for svc in httpd nginx named pure-ftpd crond; do
-    systemctl enable --now "${svc}" >>"${LOG_FILE}" 2>&1 || warn "Service ${svc} kon niet gestart worden (controleer log)."
+
+# Start ClassicPanel direct als eerste (altijd restart zodat nieuwe binary actief wordt)
+run_step "ClassicPanel daemon starten/herstarten" timeout 20 bash -c 'systemctl enable classicpanel && systemctl restart classicpanel'
+
+for svc in php83-php-fpm httpd nginx named pure-ftpd crond; do
+    run_step "Service ${svc} starten" timeout 25 bash -c "systemctl enable ${svc} && systemctl restart ${svc}" || warn "Service ${svc} kon niet gestart worden (controleer log)."
 done
-systemctl enable --now fail2ban >>"${LOG_FILE}" 2>&1 || warn "Service fail2ban kon niet gestart worden."
-systemctl enable --now classicpanel-ftp-scan >>"${LOG_FILE}" 2>&1 || true
+run_step "Service fail2ban starten" timeout 25 bash -c 'systemctl enable fail2ban && systemctl restart fail2ban' || warn "Service fail2ban kon niet gestart worden."
+run_step "Service classicpanel-ftp-scan starten" timeout 15 bash -c 'systemctl enable classicpanel-ftp-scan && systemctl restart classicpanel-ftp-scan' || true
 
 if [[ "${ENABLE_CLAMD}" == "1" ]]; then
-    run_step "ClamAV virusdefinities ophalen (freshclam)" freshclam || true
-    run_step "ClamAV daemon (clamd@scan) starten" systemctl enable --now clamav-freshclam clamd@scan || warn "clamd@scan kon nog niet gestart worden."
+    run_step "ClamAV virusdefinities ophalen (freshclam)" timeout 90 freshclam || true
+    run_step "ClamAV daemon (clamd@scan) starten" timeout 60 systemctl enable --now clamav-freshclam clamd@scan || warn "clamd@scan kon nog niet gestart worden."
 else
     log "Server heeft ${TOTAL_RAM_MB} MB RAM (of --skip-clamav) -> Go PHP/Webshell scanner actief; clamd@scan staat uit om RAM te besparen (in te schakelen in Admin UI)."
 fi
 
 if [[ "${SKIP_MAIL}" != "1" ]]; then
     for svc in postfix dovecot rspamd; do
-        systemctl enable --now "${svc}" >>"${LOG_FILE}" 2>&1 || warn "Mailservice ${svc} kon niet gestart worden."
+        run_step "Mailservice ${svc} starten" timeout 25 bash -c "systemctl enable ${svc} && systemctl restart ${svc}" || warn "Mailservice ${svc} kon niet gestart worden."
     done
 fi
 
-run_step "ClassicPanel daemon starten" systemctl enable --now classicpanel
 sleep 2
 
 phase 9 9 "Healthcheck op https://127.0.0.1:2222/api/health"
