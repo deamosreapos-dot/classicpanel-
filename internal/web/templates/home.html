@@ -1,0 +1,132 @@
+{{define "home_admin"}}
+<div class="da-cat-grid">
+    <div class="da-box">
+        <div class="da-box-head">Server Manager</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/admin/users"><span class="da-ico">U</span>Show All Users</a></li>
+                <li><a href="/admin/users/new?role=reseller"><span class="da-ico">R</span>Create Reseller</a></li>
+                <li><a href="/admin/users/new?role=admin"><span class="da-ico">A</span>Create Administrator</a></li>
+                <li><a href="/admin/ips"><span class="da-ico">IP</span>IP Management</a></li>
+                <li><a href="/admin/cluster"><span class="da-ico">MS</span>Multi-Server Setup</a></li>
+                <li><a href="/admin/dns"><span class="da-ico">DN</span>DNS Administration</a></li>
+                <li><a href="/admin/sysinfo"><span class="da-ico">SI</span>System Information</a></li>
+                <li><a href="/admin/services"><span class="da-ico">SV</span>Service Monitor</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="da-box">
+        <div class="da-box-head">Admin Tools</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/admin/backups"><span class="da-ico">BK</span>Admin Backup / Transfer</a></li>
+                <li><a href="/admin/da-import"><span class="da-ico">DA</span>DirectAdmin Backup Importer</a></li>
+                <li><a href="/admin/bfm"><span class="da-ico">BF</span>Brute Force Monitor</a></li>
+                <li><a href="/admin/firewall"><span class="da-ico">FW</span>Firewall &amp; IPS (CSF-vervanger)</a></li>
+                <li><a href="/admin/antivirus"><span class="da-ico">AV</span>Antivirus &amp; Malware Scanner</a></li>
+                <li><a href="/admin/updates"><span class="da-ico">UP</span>OS, Multi-PHP &amp; Panel Updates</a></li>
+                <li><a href="/admin/settings"><span class="da-ico">CF</span>Administrator Settings</a></li>
+                <li><a href="/admin/audit"><span class="da-ico">LG</span>Audit Logboek</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="da-box" style="grid-column: 1 / -1">
+        <div class="da-box-head">Extra Features (Pro Pack &amp; CloudLinux-vervanger — 100% Licentievrij)</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/admin/cgroups"><span class="da-ico">LV</span>LVE Manager, CageFS &amp; MariaDB Governor</a></li>
+                <li><a href="/admin/packages"><span class="da-ico">PK</span>Manage Packages (LVE / IOPS / DB Limieten)</a></li>
+                <li><a href="/admin/updates#php"><span class="da-ico">PH</span>Remi Multi-PHP Beheer (8.1–8.5)</a></li>
+                <li><a href="/admin/cluster"><span class="da-ico">CL</span>Multi-Server DNS Clustering</a></li>
+                <li><a href="/admin/settings#ssl"><span class="da-ico">TL</span>Panel SSL / Let's Encrypt (:2222)</a></li>
+                <li><a href="/account/security"><span class="da-ico">2F</span>2FA &amp; API Login Keys</a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "home_reseller"}}
+<div class="da-cat-grid">
+    <div class="da-box">
+        <div class="da-box-head">Account Management</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/reseller/users/new"><span class="da-ico">+</span>Add New User</a></li>
+                <li><a href="/reseller/users"><span class="da-ico">U</span>List Users</a></li>
+                <li><a href="/reseller/packages"><span class="da-ico">PK</span>Manage User Packages</a></li>
+                <li><a href="/account/security"><span class="da-ico">PW</span>Change Password &amp; 2FA</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="da-box">
+        <div class="da-box-head">Reseller Tools</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/admin/ips"><span class="da-ico">IP</span>IP Management</a></li>
+                <li><a href="/admin/backups"><span class="da-ico">BK</span>Manage User Backups</a></li>
+                <li><a href="/admin/da-import"><span class="da-ico">DA</span>Import DirectAdmin Backup</a></li>
+                <li><a href="/admin/cgroups"><span class="da-ico">CG</span>Resource Overzicht (cgroups)</a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "home_user"}}
+<div class="da-cat-grid">
+    <div class="da-box">
+        <div class="da-box-head">Your Account</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/user/domains"><span class="da-ico">DM</span>Domain Setup</a></li>
+                <li><a href="/user/subdomains"><span class="da-ico">SB</span>Subdomain Management</a></li>
+                <li><a href="/user/pointers"><span class="da-ico">PT</span>Domain Pointers</a></li>
+                <li><a href="/user/redirects"><span class="da-ico">RD</span>Site Redirection</a></li>
+                <li><a href="/user/databases"><span class="da-ico">DB</span>MySQL / MariaDB Management</a></li>
+                <li><a href="/user/files"><span class="da-ico">FM</span>File Manager</a></li>
+                <li><a href="/user/ftp"><span class="da-ico">FT</span>FTP Management</a></li>
+                <li><a href="/user/protected"><span class="da-ico">PR</span>Password Protected Dirs</a></li>
+                <li><a href="/user/backups"><span class="da-ico">BK</span>Create / Restore Backups</a></li>
+                <li><a href="/user/logs"><span class="da-ico">LG</span>Site Summary / Logs</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="da-box">
+        <div class="da-box-head">E-Mail Management</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/user/email"><span class="da-ico">@</span>E-Mail Accounts</a></li>
+                <li><a href="/user/email#forwarders"><span class="da-ico">FW</span>Forwarders</a></li>
+                <li><a href="/user/email#autoresponders"><span class="da-ico">AR</span>Autoresponders</a></li>
+                <li><a href="/user/email#dkim"><span class="da-ico">DK</span>DKIM / SPF / DMARC</a></li>
+                <li><a href="{{.WebmailURL}}" target="_blank" rel="noopener"><span class="da-ico">WM</span>Webmail (Roundcube)</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="da-box" style="grid-column: 1 / -1">
+        <div class="da-box-head">Advanced Features, Pro Tools &amp; CloudLinux-equivalenten</div>
+        <div class="da-box-body">
+            <ul class="da-link-list">
+                <li><a href="/user/php"><span class="da-ico">PH</span>PHP Version &amp; Custom Web Config</a></li>
+                <li><a href="/user/php-selector"><span class="da-ico">IN</span>Select PHP Options (php.ini)</a></li>
+                <li><a href="/user/resources"><span class="da-ico">LV</span>Resource Usage &amp; LVE Faults</a></li>
+                <li><a href="/user/antivirus"><span class="da-ico">AV</span>Malware &amp; Virus Scanner</a></li>
+                <li><a href="/user/apps"><span class="da-ico">AP</span>Setup Node.js / Python App</a></li>
+                <li><a href="/user/ssl"><span class="da-ico">SS</span>SSL Certificates (Let's Encrypt)</a></li>
+                <li><a href="/user/dns"><span class="da-ico">DN</span>DNS Management</a></li>
+                <li><a href="/user/cron"><span class="da-ico">CR</span>Cron Jobs</a></li>
+                <li><a href="/user/git"><span class="da-ico">GT</span>Git Repositories &amp; Deploy</a></li>
+                <li><a href="/user/redis"><span class="da-ico">RD</span>Redis / Valkey Instance</a></li>
+                <li><a href="/account/security"><span class="da-ico">LK</span>Login Keys &amp; 2FA</a></li>
+                <li><a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener"><span class="da-ico">PM</span>phpMyAdmin</a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+{{end}}

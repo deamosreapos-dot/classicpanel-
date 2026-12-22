@@ -1,0 +1,161 @@
+{{define "layout"}}
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} — ClassicPanel</title>
+    <link rel="stylesheet" href="/static/enhanced.css">
+</head>
+<body>
+<header class="da-header">
+    <div class="da-brand">
+        <div class="da-logo-mark">CP</div>
+        <div>
+            <a href="/" class="da-brand-title" style="text-decoration:none">ClassicPanel</a>
+            <span class="da-brand-sub">Classic Enhanced Hosting Control Panel • v{{.PanelVersion}}</span>
+        </div>
+    </div>
+    <nav class="da-top-nav">
+        <a href="/">Home</a>
+        <a href="{{.WebmailURL}}" target="_blank" rel="noopener">Webmail</a>
+        <a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener">phpMyAdmin</a>
+        <a href="/user/files">Files</a>
+        <a href="/account/security">Wachtwoord / 2FA</a>
+        <form method="post" action="/logout" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit" class="link-btn">Uitloggen ({{.Actor.Username}})</button>
+        </form>
+    </nav>
+</header>
+
+{{if .Impersonating}}
+<div class="da-impersonate-bar">
+    <span><strong>Login As actief:</strong> Je beheert nu account <strong>{{.EffectiveUser.Username}}</strong> (via {{.Actor.Username}}).</span>
+    <form method="post" action="/impersonate/stop" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="da-btn da-btn-sm">Terug naar {{.Actor.Username}}</button>
+    </form>
+</div>
+{{end}}
+
+<div class="da-subbar">
+    <div class="da-breadcrumbs">
+        <a href="/">Home</a>
+        &raquo; <span>{{.LevelLabel}}</span>
+        {{if and (eq .ActiveLevel "user") .ActiveDomain}}
+            &raquo; <span>{{.ActiveDomain.Name}}</span>
+        {{end}}
+        {{if .Breadcrumb}}
+            &raquo; <span>{{.Breadcrumb}}</span>
+        {{end}}
+    </div>
+
+    <div class="da-level-tabs">
+        {{if and (eq .ActiveLevel "user") .UserDomains}}
+        <form method="post" action="/switch-domain" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <select name="domain_id" class="da-domain-select" onchange="this.form.submit()">
+                {{range .UserDomains}}
+                <option value="{{.ID}}" {{if and $.ActiveDomain (eq $.ActiveDomain.ID .ID)}}selected{{end}}>{{.Name}}</option>
+                {{end}}
+            </select>
+        </form>
+        {{end}}
+
+        {{if eq .EffectiveUser.Role "admin"}}
+        <a href="/switch-level?level=admin" class="da-level-tab {{if eq .ActiveLevel "admin"}}active{{end}}">Admin Level</a>
+        {{end}}
+        {{if or (eq .EffectiveUser.Role "admin") (eq .EffectiveUser.Role "reseller")}}
+        <a href="/switch-level?level=reseller" class="da-level-tab {{if eq .ActiveLevel "reseller"}}active{{end}}">Reseller Level</a>
+        {{end}}
+        <a href="/switch-level?level=user" class="da-level-tab {{if eq .ActiveLevel "user"}}active{{end}}">User Level</a>
+    </div>
+</div>
+
+<div class="da-shell">
+    <main>
+        {{if .FlashOK}}
+        <div class="da-flash da-flash-ok">{{.FlashOK}}</div>
+        {{end}}
+        {{if .FlashErr}}
+        <div class="da-flash da-flash-err">{{.FlashErr}}</div>
+        {{end}}
+
+        {{template "content" .}}
+    </main>
+
+    <aside>
+        <div class="da-box">
+            <div class="da-box-head">Access Level</div>
+            <div class="da-box-body">
+                <div class="mb-10">
+                    Ingelogd als: <strong>{{.EffectiveUser.Username}}</strong>
+                    <span class="da-badge da-badge-info">{{.EffectiveUser.Role}}</span><br>
+                    <span class="muted">Pakket: {{.EffectiveUser.PackageName}}</span><br>
+                    <span class="muted">IP: {{.EffectiveUser.IPAddress}}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px">
+                    {{if eq .EffectiveUser.Role "admin"}}
+                    <a href="/switch-level?level=admin" class="da-btn da-btn-sm {{if ne .ActiveLevel "admin"}}da-btn-sec{{end}}">Admin Level</a>
+                    {{end}}
+                    {{if or (eq .EffectiveUser.Role "admin") (eq .EffectiveUser.Role "reseller")}}
+                    <a href="/switch-level?level=reseller" class="da-btn da-btn-sm {{if ne .ActiveLevel "reseller"}}da-btn-sec{{end}}">Reseller Level</a>
+                    {{end}}
+                    <a href="/switch-level?level=user" class="da-btn da-btn-sm {{if ne .ActiveLevel "user"}}da-btn-sec{{end}}">User Level</a>
+                </div>
+            </div>
+        </div>
+
+        {{if .Usage}}
+        <div class="da-box">
+            <div class="da-box-head">Account Verbruik</div>
+            <div class="da-box-body">
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>Schijfruimte</span><span>{{.Usage.DiskUsedMB}} / {{limitFmt .Usage.DiskQuotaMB}} MB</span></div>
+                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pct .Usage.DiskUsedMB .Usage.DiskQuotaMB}}%"></div></div>
+                </div>
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>Dataverkeer</span><span>{{.Usage.BandwidthUsedMB}} / {{limitFmt .Usage.BandwidthMaxMB}} MB</span></div>
+                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pct .Usage.BandwidthUsedMB .Usage.BandwidthMaxMB}}%"></div></div>
+                </div>
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>Domeinen</span><span>{{.Usage.Domains}} / {{limitInt .Usage.MaxDomains}}</span></div>
+                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pctInt .Usage.Domains .Usage.MaxDomains}}%"></div></div>
+                </div>
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>E-mailaccounts</span><span>{{.Usage.Emails}} / {{limitInt .Usage.MaxEmails}}</span></div>
+                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pctInt .Usage.Emails .Usage.MaxEmails}}%"></div></div>
+                </div>
+                <div class="da-stat-row">
+                    <div class="da-stat-label"><span>Databases</span><span>{{.Usage.Databases}} / {{limitInt .Usage.MaxDatabases}}</span></div>
+                    <div class="da-bar"><div class="da-bar-fill" style="width:{{pctInt .Usage.Databases .Usage.MaxDatabases}}%"></div></div>
+                </div>
+                <div class="da-stat-row" style="margin-bottom:0">
+                    <div class="da-stat-label"><span>cgroups v2 Limieten</span><span>{{if gt .Usage.CPUQuotaPct 0}}{{.Usage.CPUQuotaPct}}% CPU{{else}}Onbeperkt{{end}} / {{if gt .Usage.MemoryMaxMB 0}}{{.Usage.MemoryMaxMB}}MB{{else}}∞{{end}}</span></div>
+                </div>
+            </div>
+        </div>
+        {{end}}
+
+        <div class="da-box">
+            <div class="da-box-head">Server Status</div>
+            <div class="da-box-body" style="font-size:11px">
+                <div><strong>Host:</strong> {{.SysInfo.Hostname}}</div>
+                <div><strong>OS:</strong> {{.SysInfo.OSName}}</div>
+                <div><strong>Load:</strong> <span class="mono">{{.SysInfo.LoadAvg}}</span></div>
+                <div><strong>RAM:</strong> {{.SysInfo.MemUsedMB}} / {{.SysInfo.MemTotalMB}} MB</div>
+                <div><strong>Disk (/):</strong> {{printf "%.1f" .SysInfo.DiskUsedGB}} / {{printf "%.1f" .SysInfo.DiskTotalGB}} GB ({{.SysInfo.DiskPct}}%)</div>
+                <div><strong>PHP:</strong> {{join .SysInfo.PHPInstalled ", "}}</div>
+                <div class="mt-10"><span class="da-badge da-badge-ok">Open Source • Geen Licentielimiet</span></div>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<footer class="da-footer">
+    ClassicPanel v{{.PanelVersion}} — Zelfstandige DirectAdmin-vervanger voor AlmaLinux / Rocky Linux 9 • Klassieke Enhanced Interface
+</footer>
+</body>
+</html>
+{{end}}

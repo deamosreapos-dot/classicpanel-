@@ -1,0 +1,46 @@
+{{define "login"}}
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inloggen — ClassicPanel</title>
+    <link rel="stylesheet" href="/static/enhanced.css">
+</head>
+<body>
+<div class="da-login-wrap">
+    <div class="da-login-card">
+        <div class="da-login-head">
+            <div class="da-brand-title">ClassicPanel</div>
+            <span class="da-brand-sub">Classic Enhanced Hosting Control Panel • Poort 2222</span>
+        </div>
+        <div class="da-login-body">
+            {{if .Error}}
+            <div class="da-flash da-flash-err">{{.Error}}</div>
+            {{end}}
+            <form method="post" action="/login">
+                <div class="mb-10">
+                    <label style="display:block;font-weight:bold;margin-bottom:3px">Gebruikersnaam</label>
+                    <input type="text" name="username" value="{{.Username}}" required autofocus style="width:100%">
+                </div>
+                <div class="mb-10">
+                    <label style="display:block;font-weight:bold;margin-bottom:3px">Wachtwoord</label>
+                    <input type="password" name="password" required style="width:100%">
+                </div>
+                {{if .NeedTOTP}}
+                <div class="mb-10">
+                    <label style="display:block;font-weight:bold;margin-bottom:3px">2FA Authenticator Code (6 cijfers)</label>
+                    <input type="text" name="totp" placeholder="123456" autocomplete="one-time-code" style="width:100%">
+                </div>
+                {{end}}
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+                    <span class="muted">{{.Hostname}}</span>
+                    <button type="submit" class="da-btn">Inloggen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>
+{{end}}

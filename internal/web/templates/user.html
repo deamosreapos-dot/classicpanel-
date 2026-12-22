@@ -1,0 +1,902 @@
+{{define "user_domains"}}
+<div class="da-box">
+    <div class="da-box-head">Domain Setup</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Domein</th><th>Document Root</th><th>Stack / PHP</th><th>SSL</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Domains}}
+                <tr>
+                    <td><strong>{{.Name}}</strong></td>
+                    <td class="mono">{{.DocRoot}}</td>
+                    <td class="mono">{{.WebStack}} / PHP {{.PHPVersion}}</td>
+                    <td>{{if .SSLEnabled}}<span class="da-badge da-badge-ok">{{.SSLProvider}}</span>{{else}}<span class="da-badge da-badge-warn">Geen SSL</span>{{end}}</td>
+                    <td style="white-space:nowrap">
+                        <a href="/user/php?domain_id={{.ID}}" class="da-btn da-btn-sec da-btn-sm">PHP/Config</a>
+                        <a href="/user/ssl?domain_id={{.ID}}" class="da-btn da-btn-sec da-btn-sm">SSL</a>
+                        <a href="/user/dns?domain_id={{.ID}}" class="da-btn da-btn-sec da-btn-sm">DNS</a>
+                        <form method="post" action="/user/domains/delete" class="inline-form" onsubmit="return confirm('Domein {{.Name}} verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="muted">Nog geen domeinen toegevoegd.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/domains/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Nieuw Domein</label><input type="text" name="name" required placeholder="mijnsite.nl">
+            <label>PHP Versie</label>
+            <select name="php_version">
+                {{range .SysInfo.PHPInstalled}}<option value="{{.}}">PHP {{.}}</option>{{end}}
+            </select>
+            <label>Webserver Stack</label>
+            <select name="web_stack">
+                <option value="nginx_apache">Nginx Proxy + Apache (.htaccess)</option>
+                <option value="apache">Puur Apache + PHP-FPM</option>
+                <option value="nginx">Puur Nginx + PHP-FPM</option>
+            </select>
+            <label></label><button type="submit" class="da-btn">Domein Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_subdomains"}}
+<div class="da-box">
+    <div class="da-box-head">Subdomain Management ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Subdomein</th><th>Document Root</th><th>PHP</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Subdomains}}
+                <tr>
+                    <td><strong>{{.Name}}.{{$.ActiveDomain.Name}}</strong></td>
+                    <td class="mono">{{.DocRoot}}</td>
+                    <td class="mono">PHP {{.PHPVersion}}</td>
+                    <td>
+                        <form method="post" action="/user/subdomains/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="4" class="muted">Geen subdomeinen.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/subdomains/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Subdomein</label>
+            <div><input type="text" name="name" required placeholder="shop"> .{{.ActiveDomain.Name}}</div>
+            <label>PHP Versie</label>
+            <select name="php_version">{{range .SysInfo.PHPInstalled}}<option value="{{.}}">PHP {{.}}</option>{{end}}</select>
+            <label></label><button type="submit" class="da-btn">Subdomein Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_pointers"}}
+<div class="da-box">
+    <div class="da-box-head">Domain Pointers &amp; Aliases ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Bron Domein</th><th>Type</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Pointers}}
+                <tr>
+                    <td><strong>{{.SourceDomain}}</strong></td>
+                    <td>{{if .IsAlias}}Alias (zelfde map){{else}}Pointer{{end}}</td>
+                    <td>
+                        <form method="post" action="/user/pointers/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="3" class="muted">Geen domain pointers.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/pointers/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Bron Domein</label><input type="text" name="source_domain" required placeholder="alias-domein.nl">
+            <label>Als Alias instellen</label><input type="checkbox" name="is_alias" value="1" checked>
+            <label></label><button type="submit" class="da-btn">Pointer Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_redirects"}}
+<div class="da-box">
+    <div class="da-box-head">Site Redirection ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Lokaal Pad</th><th>Doel URL</th><th>Code</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Redirects}}
+                <tr>
+                    <td class="mono">{{.LocalPath}}</td><td class="mono">{{.TargetURL}}</td><td>{{.StatusCode}}</td>
+                    <td>
+                        <form method="post" action="/user/redirects/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="4" class="muted">Geen redirects ingesteld.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/redirects/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Lokaal Pad</label><input type="text" name="local_path" required placeholder="/oud">
+            <label>Doel URL</label><input type="text" name="target_url" required placeholder="https://voorbeeld.nl/nieuw">
+            <label>HTTP Status</label><select name="status_code"><option value="301">301 Permanent</option><option value="302">302 Tijdelijk</option></select>
+            <label></label><button type="submit" class="da-btn">Redirect Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_php"}}
+<div class="da-box">
+    <div class="da-box-head">PHP Versie &amp; Custom Webserver Configuratie ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <form method="post" action="/user/php/save" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="domain_id" value="{{.ActiveDomain.ID}}">
+            <label>PHP-FPM Versie</label>
+            <select name="php_version">
+                {{range .SysInfo.PHPInstalled}}
+                <option value="{{.}}" {{if eq $.ActiveDomain.PHPVersion .}}selected{{end}}>PHP {{.}} (Remi FPM)</option>
+                {{end}}
+            </select>
+            <label>Webserver Stack</label>
+            <select name="web_stack">
+                <option value="nginx_apache" {{if eq .ActiveDomain.WebStack "nginx_apache"}}selected{{end}}>Nginx Reverse Proxy + Apache (.htaccess)</option>
+                <option value="apache" {{if eq .ActiveDomain.WebStack "apache"}}selected{{end}}>Puur Apache + PHP-FPM</option>
+                <option value="nginx" {{if eq .ActiveDomain.WebStack "nginx"}}selected{{end}}>Puur Nginx + PHP-FPM</option>
+            </select>
+            <label>Forceer HTTPS Redirect</label>
+            <input type="checkbox" name="force_ssl" value="1" {{if .ActiveDomain.ForceSSL}}checked{{end}}>
+            <label>Custom Nginx Directives</label>
+            <textarea name="custom_nginx" rows="5" placeholder="# Extra Nginx location regels">{{.ActiveDomain.CustomNginx}}</textarea>
+            <label>Custom Apache Directives</label>
+            <textarea name="custom_apache" rows="5" placeholder="# Extra Apache VirtualHost regels">{{.ActiveDomain.CustomApache}}</textarea>
+            <label></label>
+            <button type="submit" class="da-btn">Opslaan &amp; Valideren (nginx -t / httpd -t)</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_ssl"}}
+<div class="da-box">
+    <div class="da-box-head">SSL Certificates — Let's Encrypt &amp; Custom ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <p class="mb-10">
+            Huidige status:
+            {{if .ActiveDomain.SSLEnabled}}<span class="da-badge da-badge-ok">Actief ({{.ActiveDomain.SSLProvider}})</span> — Geldig tot: <span class="mono">{{.ActiveDomain.SSLExpiresAt}}</span>
+            {{else}}<span class="da-badge da-badge-warn">Niet actief</span>{{end}}
+        </p>
+        <form method="post" action="/user/ssl/letsencrypt" class="da-form-grid mb-10">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="domain_id" value="{{.ActiveDomain.ID}}">
+            <label>Gratis Let's Encrypt SSL</label>
+            <div>
+                <label style="font-weight:normal"><input type="checkbox" name="include_www" value="1" checked> www.{{.ActiveDomain.Name}}</label>
+                <label style="font-weight:normal"><input type="checkbox" name="include_mail" value="1"> mail.{{.ActiveDomain.Name}}</label>
+                <label style="font-weight:normal"><input type="checkbox" name="force_ssl" value="1" checked> Forceer HTTPS</label>
+            </div>
+            <label></label><button type="submit" class="da-btn">Let's Encrypt Certificaat Aanvragen</button>
+        </form>
+        <hr style="border:0;border-top:1px solid #d5e0ec;margin:14px 0">
+        <form method="post" action="/user/ssl/custom" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="domain_id" value="{{.ActiveDomain.ID}}">
+            <label>Custom Certificaat (PEM)</label><textarea name="cert_pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+            <label>Private Key (PEM)</label><textarea name="key_pem" rows="4" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+            <label>CA Bundle (optioneel)</label><textarea name="ca_pem" rows="3"></textarea>
+            <label></label><button type="submit" class="da-btn da-btn-sec">Custom SSL Installeren</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_files"}}
+<div class="da-box">
+    <div class="da-box-head">
+        <span>File Manager: /{{.Data.RelPath}}</span>
+        {{if .Data.ParentPath}}<a href="/user/files?path={{.Data.ParentPath}}">&uarr; Map omhoog</a>{{else if .Data.RelPath}}<a href="/user/files">&uarr; Home</a>{{end}}
+    </div>
+    <div class="da-box-body">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <form method="post" action="/user/files/mkdir" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="dir" value="{{.Data.RelPath}}">
+                <input type="text" name="name" placeholder="Nieuwe mapnaam" required>
+                <button type="submit" class="da-btn da-btn-sec da-btn-sm">+ Map</button>
+            </form>
+            <form method="post" action="/user/files/upload" enctype="multipart/form-data" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="dir" value="{{.Data.RelPath}}">
+                <input type="file" name="file" required>
+                <button type="submit" class="da-btn da-btn-sm">Uploaden</button>
+            </form>
+        </div>
+
+        {{if .Data.EditPath}}
+        <div class="da-box mb-10">
+            <div class="da-box-head">Bestand bewerken: {{.Data.EditPath}}</div>
+            <div class="da-box-body">
+                <form method="post" action="/user/files/save">
+                    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                    <input type="hidden" name="path" value="{{.Data.EditPath}}">
+                    <textarea name="content" rows="16">{{.Data.EditContent}}</textarea>
+                    <div class="mt-10"><button type="submit" class="da-btn">Bestand Opslaan</button> <a href="/user/files?path={{.Data.RelPath}}" class="da-btn da-btn-sec">Sluiten</a></div>
+                </form>
+            </div>
+        </div>
+        {{end}}
+
+        <table class="da-table">
+            <thead><tr><th>Naam</th><th>Grootte</th><th>Rechten</th><th>Gewijzigd</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Entries}}
+                <tr>
+                    <td>
+                        {{if .IsDir}}
+                        <a href="/user/files?path={{.RelPath}}"><strong>[DIR] {{.Name}}</strong></a>
+                        {{else}}
+                        <span class="mono">{{.Name}}</span>
+                        {{end}}
+                    </td>
+                    <td class="mono">{{if .IsDir}}-{{else}}{{.Size}} B{{end}}</td>
+                    <td class="mono">{{.Mode}}</td>
+                    <td class="mono">{{.ModTime.Format "2006-01-02 15:04"}}</td>
+                    <td style="white-space:nowrap">
+                        {{if not .IsDir}}
+                        <a href="/user/files?path={{$.Data.RelPath}}&edit={{.RelPath}}" class="da-btn da-btn-sec da-btn-sm">Bewerk</a>
+                        {{end}}
+                        <form method="post" action="/user/files/delete" class="inline-form" onsubmit="return confirm('{{.Name}} verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="path" value="{{.RelPath}}">
+                            <input type="hidden" name="dir" value="{{$.Data.RelPath}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="muted">Deze map is leeg.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "user_databases"}}
+<div class="da-box">
+    <div class="da-box-head">
+        <span>MySQL / MariaDB Management</span>
+        <a href="{{.PhpMyAdminURL}}" target="_blank" rel="noopener">Open phpMyAdmin &raquo;</a>
+    </div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Database</th><th>Gebruiker</th><th>Grootte</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Databases}}
+                <tr>
+                    <td class="mono"><strong>{{.Name}}</strong></td>
+                    <td class="mono">{{.DBUser}}</td>
+                    <td class="mono">{{printf "%.2f" .SizeMB}} MB</td>
+                    <td>
+                        <form method="post" action="/user/databases/delete" class="inline-form" onsubmit="return confirm('Database {{.Name}} definitief verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="4" class="muted">Geen databases.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/databases/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Database Naam</label>
+            <div><span class="mono">{{.EffectiveUser.Username}}_</span><input type="text" name="suffix" required placeholder="wp"></div>
+            <label>Wachtwoord</label><input type="password" name="password" required minlength="8">
+            <label></label><button type="submit" class="da-btn">Database Aanmaken</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_email"}}
+<div class="da-box">
+    <div class="da-box-head">E-Mail Accounts ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>E-mailadres</th><th>Quota</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Accounts}}
+                <tr>
+                    <td class="mono"><strong>{{.Address}}</strong></td>
+                    <td>{{.UsedMB}} / {{limitFmt .QuotaMB}} MB</td>
+                    <td>
+                        <form method="post" action="/user/email/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="3" class="muted">Geen mailboxen op dit domein.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/email/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Mailbox</label>
+            <div><input type="text" name="local_part" required placeholder="info">@{{.ActiveDomain.Name}}</div>
+            <label>Wachtwoord</label><input type="password" name="password" required minlength="6">
+            <label>Quota (MB, 0 = ∞)</label><input type="number" name="quota_mb" value="1024" min="0">
+            <label></label><button type="submit" class="da-btn">Mailbox Aanmaken</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box" id="forwarders">
+    <div class="da-box-head">E-Mail Forwarders</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Bron</th><th>Doorsturen naar</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Forwarders}}
+                <tr>
+                    <td class="mono">{{.Source}}</td><td class="mono">{{.Destination}}</td>
+                    <td>
+                        <form method="post" action="/user/email/forwarder-delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="3" class="muted">Geen forwarders.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/email/forwarder-add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Bronadres</label><div><input type="text" name="local_part" required placeholder="sales">@{{.ActiveDomain.Name}}</div>
+            <label>Doeladres(sen)</label><input type="text" name="destination" required placeholder="info@voorbeeld.nl">
+            <label></label><button type="submit" class="da-btn">Forwarder Toevoegen</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box" id="autoresponders">
+    <div class="da-box-head">Autoresponders / Afwezigheidsbericht</div>
+    <div class="da-box-body">
+        <form method="post" action="/user/email/autoresponder" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Adres</label><div><input type="text" name="local_part" required placeholder="info">@{{.ActiveDomain.Name}}</div>
+            <label>Onderwerp</label><input type="text" name="subject" required placeholder="Afwezig">
+            <label>Bericht</label><textarea name="body" rows="3" required></textarea>
+            <label>Actief</label><input type="checkbox" name="enabled" value="1" checked>
+            <label></label><button type="submit" class="da-btn">Autoresponder Opslaan</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box" id="dkim">
+    <div class="da-box-head">DKIM / SPF / DMARC (Rspamd)</div>
+    <div class="da-box-body">
+        <p class="mb-10">Genereer een 2048-bit RSA DKIM-sleutel in Rspamd en publiceer het TXT-record direct in BIND 9 DNS.</p>
+        <form method="post" action="/user/email/dkim" class="mb-10">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit" class="da-btn">DKIM Sleutel Genereren &amp; in DNS Publiceren</button>
+        </form>
+        {{if .ActiveDomain.DKIMPublic}}
+        <div class="da-code">{{.ActiveDomain.DKIMSelector}}._domainkey.{{.ActiveDomain.Name}}  TXT  "{{.ActiveDomain.DKIMPublic}}"</div>
+        {{end}}
+    </div>
+</div>
+{{end}}
+
+{{define "user_dns"}}
+<div class="da-box">
+    <div class="da-box-head">DNS Management ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Naam</th><th>TTL</th><th>Type</th><th>Prio</th><th>Waarde</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Records}}
+                <tr>
+                    <td class="mono"><strong>{{.Name}}</strong></td>
+                    <td class="mono">{{.TTL}}</td>
+                    <td><span class="da-badge da-badge-info">{{.Type}}</span></td>
+                    <td class="mono">{{if or (eq .Type "MX") (eq .Type "SRV")}}{{.Priority}}{{else}}-{{end}}</td>
+                    <td class="mono" style="word-break:break-all">{{.Value}}</td>
+                    <td>
+                        <form method="post" action="/user/dns/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="domain_id" value="{{$.ActiveDomain.ID}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/dns/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="domain_id" value="{{.ActiveDomain.ID}}">
+            <label>Naam (@ of subdomein)</label><input type="text" name="name" required placeholder="@">
+            <label>Type</label>
+            <select name="type">
+                <option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option><option>NS</option><option>SRV</option><option>CAA</option>
+            </select>
+            <label>Waarde</label><input type="text" name="value" required placeholder="192.168.1.100">
+            <label>TTL (seconden)</label><input type="number" name="ttl" value="3600">
+            <label>Prioriteit (MX/SRV)</label><input type="number" name="priority" value="10">
+            <label></label><button type="submit" class="da-btn">Record Toevoegen &amp; Cluster Sync</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_ftp"}}
+<div class="da-box">
+    <div class="da-box-head">FTP Management (Pure-FTPd)</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>FTP Gebruiker</th><th>Map</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Accounts}}
+                <tr>
+                    <td class="mono"><strong>{{.Username}}</strong></td>
+                    <td class="mono">{{.HomePath}}</td>
+                    <td>
+                        <form method="post" action="/user/ftp/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="3" class="muted">Geen extra FTP-accounts.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/ftp/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>FTP Gebruikersnaam</label><input type="text" name="username" required placeholder="deploy@mijnsite.nl">
+            <label>Wachtwoord</label><input type="password" name="password" required minlength="8">
+            <label>Relatief pad in homedir</label><input type="text" name="rel_path" value="domains">
+            <label></label><button type="submit" class="da-btn">FTP Account Aanmaken</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_cron"}}
+<div class="da-box">
+    <div class="da-box-head">Cron Jobs</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Schema (m u d M w)</th><th>Commando</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Jobs}}
+                <tr>
+                    <td class="mono">{{.Minute}} {{.Hour}} {{.DayOfMonth}} {{.Month}} {{.DayOfWeek}}</td>
+                    <td class="mono">{{.Command}}</td>
+                    <td>
+                        <form method="post" action="/user/cron/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="3" class="muted">Geen cronjobs ingesteld.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/cron/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Minuut / Uur / Dag / Maand / Weekdag</label>
+            <div style="display:flex;gap:4px">
+                <input type="text" name="minute" value="*/5" style="width:55px">
+                <input type="text" name="hour" value="*" style="width:55px">
+                <input type="text" name="day_of_month" value="*" style="width:55px">
+                <input type="text" name="month" value="*" style="width:55px">
+                <input type="text" name="day_of_week" value="*" style="width:55px">
+            </div>
+            <label>Commando</label><input type="text" name="command" required placeholder="/opt/remi/php83/root/usr/bin/php /home/user/domains/site/public_html/artisan schedule:run">
+            <label></label><button type="submit" class="da-btn">Cronjob Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_git"}}
+<div class="da-box">
+    <div class="da-box-head">Git Deployment ({{.ActiveDomain.Name}} — Pro Pack Ingebouwd)</div>
+    <div class="da-box-body">
+        <p class="mb-10"><strong>SSH Deploy Key (voeg toe als Read-Only Deploy Key in GitHub/GitLab/Gitea):</strong></p>
+        <div class="da-code mb-10">{{.Data.DeployKey}}</div>
+
+        <table class="da-table mb-10">
+            <thead><tr><th>Naam</th><th>Repo &amp; Branch</th><th>Doelpad</th><th>Laatste Commit</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Repos}}
+                <tr>
+                    <td><strong>{{.Name}}</strong></td>
+                    <td class="mono">{{.RepoURL}}<br>branch: {{.Branch}}</td>
+                    <td class="mono">{{.DeployPath}}</td>
+                    <td class="mono">{{.LastCommit}} ({{.LastStatus}})</td>
+                    <td style="white-space:nowrap">
+                        <form method="post" action="/user/git/deploy" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-sm">Nu Deployen</button>
+                        </form>
+                        <form method="post" action="/user/git/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="5" class="muted">Geen Git repositories gekoppeld.</td></tr>{{end}}
+            </tbody>
+        </table>
+
+        <form method="post" action="/user/git/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Naam</label><input type="text" name="name" required placeholder="website-prod">
+            <label>Repository URL</label><input type="text" name="repo_url" required placeholder="https://github.com/gebruiker/project.git">
+            <label>Branch</label><input type="text" name="branch" value="main">
+            <label>Doelpad (relatief in homedir)</label><input type="text" name="deploy_path" value="domains/{{.ActiveDomain.Name}}/public_html">
+            <label>Post-deploy commando</label><input type="text" name="post_deploy_cmd" placeholder="composer install --no-dev">
+            <label></label><button type="submit" class="da-btn">Repository Koppelen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_redis"}}
+<div class="da-box">
+    <div class="da-box-head">Redis / Valkey Instance (Geïsoleerde Unix Socket)</div>
+    <div class="da-box-body">
+        <p class="mb-10">Elke gebruiker kan een eigen, volledig geïsoleerde Valkey/Redis-instantie activeren op een privé Unix-socket (ideaal voor WordPress Object Cache, Laravel, Magento).</p>
+        <form method="post" action="/user/redis/save" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Status</label>
+            <div>
+                {{if .Data.Redis.Enabled}}<span class="da-badge da-badge-ok">{{.Data.Redis.Status}}</span>{{else}}<span class="da-badge da-badge-warn">Uitgeschakeld</span>{{end}}
+            </div>
+            <label>Inschakelen</label><input type="checkbox" name="enabled" value="1" {{if .Data.Redis.Enabled}}checked{{end}}>
+            <label>Unix Socket Pad</label><input type="text" value="{{.Data.Redis.SocketPath}}" readonly>
+            <label>Max Geheugen (MB)</label><input type="number" name="max_memory_mb" value="{{.Data.Redis.MaxMemoryMB}}" min="16" max="2048">
+            <label>Wachtwoord (optioneel)</label><input type="text" name="password" value="{{.Data.Redis.Password}}">
+            <label></label><button type="submit" class="da-btn">Redis Configuratie Toepassen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_protected"}}
+<div class="da-box">
+    <div class="da-box-head">Password Protected Directories ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Pad</th><th>Realm</th><th>Gebruiker</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Dirs}}
+                <tr>
+                    <td class="mono">{{.RelPath}}</td><td>{{.Realm}}</td><td class="mono">{{.Username}}</td>
+                    <td>
+                        <form method="post" action="/user/protected/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="4" class="muted">Geen beveiligde mappen.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/user/protected/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Relatief pad in public_html</label><input type="text" name="rel_path" required placeholder="admin">
+            <label>Titel (Realm)</label><input type="text" name="realm" value="Beveiligde Map">
+            <label>Gebruikersnaam</label><input type="text" name="username" required>
+            <label>Wachtwoord</label><input type="password" name="password" required>
+            <label></label><button type="submit" class="da-btn">Map Beveiligen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_logs"}}
+<div class="da-box">
+    <div class="da-box-head">Site Logs ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <div class="mb-10">
+            <a href="/user/logs?type=access" class="da-btn da-btn-sm {{if eq .Data.LogType "error"}}da-btn-sec{{end}}">Access Log</a>
+            <a href="/user/logs?type=error" class="da-btn da-btn-sm {{if ne .Data.LogType "error"}}da-btn-sec{{end}}">Error Log</a>
+        </div>
+        <pre class="da-code">{{.Data.LogContent}}</pre>
+    </div>
+</div>
+{{end}}
+
+{{define "user_backups"}}
+<div class="da-box">
+    <div class="da-box-head">Create / Restore Backups</div>
+    <div class="da-box-body">
+        <form method="post" action="/user/backups/create" class="mb-10">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit" class="da-btn">Volledige Account-Backup Maken (.tar.gz)</button>
+        </form>
+        <table class="da-table">
+            <thead><tr><th>Datum</th><th>Status</th><th>Archiefbestand</th></tr></thead>
+            <tbody>
+                {{range .Data.Jobs}}
+                <tr><td class="mono">{{.LastRunAt}}</td><td><span class="da-badge da-badge-ok">{{.Status}}</span></td><td class="mono">{{.LastFile}}</td></tr>
+                {{else}}<tr><td colspan="3" class="muted">Nog geen gebruikersbackups gemaakt.</td></tr>{{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "account_security"}}
+<div class="da-box">
+    <div class="da-box-head">Wachtwoord Wijzigen</div>
+    <div class="da-box-body">
+        <form method="post" action="/account/password" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Huidig wachtwoord</label><input type="password" name="current_password" required>
+            <label>Nieuw wachtwoord</label><input type="password" name="new_password" required minlength="8">
+            <label></label><button type="submit" class="da-btn">Wachtwoord Bijwerken</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Two-Factor Authentication (TOTP 2FA)</div>
+    <div class="da-box-body">
+        {{if .Actor.TOTPEnabled}}
+        <p><span class="da-badge da-badge-ok">2FA is ingeschakeld</span></p>
+        <form method="post" action="/account/2fa/disable" class="mt-10">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit" class="da-btn da-btn-danger">2FA Uitschakelen</button>
+        </form>
+        {{else}}
+        <p class="mb-10">Voeg onderstaande geheime sleutel toe aan je authenticator-app (bijv. Aegis, Bitwarden, Google Authenticator) en bevestig met een 6-cijferige code:</p>
+        <div class="da-code mb-10">Secret: {{.Data.PendingSecret}}
+URI:    {{.Data.OTPURI}}</div>
+        <form method="post" action="/account/2fa/enable" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="secret" value="{{.Data.PendingSecret}}">
+            <label>Verificatiecode (6 cijfers)</label><input type="text" name="code" required placeholder="123456">
+            <label></label><button type="submit" class="da-btn">2FA Activeren</button>
+        </form>
+        {{end}}
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Login Keys (DirectAdmin-stijl API Sleutels)</div>
+    <div class="da-box-body">
+        {{if .Data.NewLoginKey}}
+        <div class="da-flash da-flash-ok">Nieuwe Login Key (eenmalig zichtbaar!): <strong class="mono">{{.Data.NewLoginKey}}</strong></div>
+        {{end}}
+        <table class="da-table mb-10">
+            <thead><tr><th>Naam</th><th>Prefix</th><th>Scopes</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Keys}}
+                <tr>
+                    <td><strong>{{.Name}}</strong></td><td class="mono">{{.KeyPrefix}}...</td><td class="mono">{{.AllowedScopes}}</td>
+                    <td>
+                        <form method="post" action="/account/keys/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Intrekken</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}<tr><td colspan="4" class="muted">Geen Login Keys aangemaakt.</td></tr>{{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/account/keys/create" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Naam sleutel</label><input type="text" name="name" required placeholder="WHMCS / Automatisering">
+            <label>Scopes</label><input type="text" name="scopes" value="*">
+            <label></label><button type="submit" class="da-btn">Login Key Genereren</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_resources"}}
+<div class="da-box">
+    <div class="da-box-head">Resource Usage &amp; LVE Faults (Native cgroups v2)</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Resource</th><th>Actueel Verbruik</th><th>Pakketlimiet</th><th>Kernel Faults / Throttles</th></tr></thead>
+            <tbody>
+                <tr><td><strong>CPU (LVE SPEED)</strong></td><td class="mono">Slice user-{{.Data.Live.LinuxUID}}</td><td class="mono">{{if gt .Data.Live.CPUQuotaPct 0}}{{.Data.Live.CPUQuotaPct}}%{{else}}Onbeperkt{{end}}</td><td class="mono">{{.Data.Live.CPUThrottled}} throttles</td></tr>
+                <tr><td><strong>Fysiek RAM (PMEM)</strong></td><td class="mono">{{printf "%.1f" .Data.Live.MemoryMB}} MB</td><td class="mono">{{if gt .Data.Live.MemoryMaxMB 0}}{{.Data.Live.MemoryMaxMB}} MB{{else}}Onbeperkt{{end}}</td><td class="mono">{{.Data.Live.MemMaxEvents}} max / {{.Data.Live.MemOOMKills}} OOM</td></tr>
+                <tr><td><strong>Processen (NPROC / EP)</strong></td><td class="mono">{{.Data.Live.PidsCurrent}} PIDs</td><td class="mono">{{if gt .Data.Live.TasksMax 0}}{{.Data.Live.TasksMax}} NPROC{{else}}∞{{end}} / {{.Data.Live.EntryProcesses}} EP</td><td class="mono">{{.Data.Live.PidsMaxEvents}} pid faults</td></tr>
+                <tr><td><strong>Disk I/O &amp; IOPS</strong></td><td class="mono">R: {{.Data.Live.IOReadBytes}} B / W: {{.Data.Live.IOWriteBytes}} B</td><td class="mono">{{.Data.Live.IOReadMBs}}/{{.Data.Live.IOWriteMBs}} MB/s ({{.Data.Live.IOPSRead}}/{{.Data.Live.IOPSWrite}} IOPS)</td><td class="mono">-</td></tr>
+                <tr><td><strong>CageFS Isolatie</strong></td><td colspan="2">{{if .Data.Live.CageEnabled}}<span class="da-badge da-badge-ok">Actief (eigen mount &amp; /proc namespace)</span>{{else}}<span class="da-badge da-badge-warn">Uitgeschakeld</span>{{end}}</td><td class="mono">MariaDB: {{.Data.Live.DBMaxConns}} conns / {{.Data.Live.DBMaxStmtSec}}s</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Historische Metingen (Laatste 48 snapshots)</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead><tr><th>Tijdstip</th><th>RAM (MB)</th><th>PIDs</th><th>CPU Throttles</th><th>RAM Max / OOM</th><th>PID Faults</th></tr></thead>
+            <tbody>
+                {{range .Data.History}}
+                <tr>
+                    <td class="mono">{{.RecordedAt.Format "2006-01-02 15:04"}}</td>
+                    <td class="mono">{{printf "%.1f" .MemoryMB}}</td>
+                    <td class="mono">{{.PidsCurrent}}</td>
+                    <td class="mono">{{.CPUThrottled}}</td>
+                    <td class="mono">{{.MemMaxEvents}} / {{.MemOOMKills}}</td>
+                    <td class="mono">{{.PidsMaxEvents}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6" class="muted">Eerste historische metingen worden elke minuut automatisch verzameld.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "user_php_selector"}}
+<div class="da-box">
+    <div class="da-box-head">Select PHP Options (php.ini — CloudLinux PHP Selector Equivalent)</div>
+    <div class="da-box-body">
+        <p class="muted mb-10">Deze instellingen worden direct toegepast op jouw geïsoleerde, ge-cagede PHP-FPM pool (zonder andere accounts op de server te beïnvloeden).</p>
+        <form method="post" action="/user/php-selector/save" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>memory_limit</label>
+            <select name="memory_limit">
+                <option value="128M" {{if eq .Data.PHP.MemoryLimit "128M"}}selected{{end}}>128M</option>
+                <option value="256M" {{if eq .Data.PHP.MemoryLimit "256M"}}selected{{end}}>256M</option>
+                <option value="512M" {{if eq .Data.PHP.MemoryLimit "512M"}}selected{{end}}>512M</option>
+                <option value="1024M" {{if eq .Data.PHP.MemoryLimit "1024M"}}selected{{end}}>1024M</option>
+            </select>
+            <label>upload_max_filesize</label>
+            <select name="upload_max_filesize">
+                <option value="16M" {{if eq .Data.PHP.UploadMaxFilesize "16M"}}selected{{end}}>16M</option>
+                <option value="64M" {{if eq .Data.PHP.UploadMaxFilesize "64M"}}selected{{end}}>64M</option>
+                <option value="128M" {{if eq .Data.PHP.UploadMaxFilesize "128M"}}selected{{end}}>128M</option>
+                <option value="256M" {{if eq .Data.PHP.UploadMaxFilesize "256M"}}selected{{end}}>256M</option>
+                <option value="512M" {{if eq .Data.PHP.UploadMaxFilesize "512M"}}selected{{end}}>512M</option>
+            </select>
+            <label>post_max_size</label>
+            <select name="post_max_size">
+                <option value="16M" {{if eq .Data.PHP.PostMaxSize "16M"}}selected{{end}}>16M</option>
+                <option value="64M" {{if eq .Data.PHP.PostMaxSize "64M"}}selected{{end}}>64M</option>
+                <option value="128M" {{if eq .Data.PHP.PostMaxSize "128M"}}selected{{end}}>128M</option>
+                <option value="256M" {{if eq .Data.PHP.PostMaxSize "256M"}}selected{{end}}>256M</option>
+                <option value="512M" {{if eq .Data.PHP.PostMaxSize "512M"}}selected{{end}}>512M</option>
+            </select>
+            <label>max_execution_time (sec)</label><input type="number" name="max_execution_time" value="{{.Data.PHP.MaxExecutionTime}}" min="10" max="3600">
+            <label>max_input_vars</label><input type="number" name="max_input_vars" value="{{.Data.PHP.MaxInputVars}}" min="500" max="100000">
+            <label>date.timezone</label><input type="text" name="date_timezone" value="{{.Data.PHP.DateTimezone}}">
+            <label>display_errors</label><input type="checkbox" name="display_errors" value="1" {{if .Data.PHP.DisplayErrors}}checked{{end}}>
+            <label>OPcache inschakelen</label><input type="checkbox" name="opcache_enabled" value="1" {{if .Data.PHP.OPcacheEnabled}}checked{{end}}>
+            <label>Extra php.ini regels (key = value)</label><textarea name="custom_ini" rows="4" placeholder="max_file_uploads = 50">{{.Data.PHP.CustomINI}}</textarea>
+            <label></label><button type="submit" class="da-btn">PHP-opties Opslaan &amp; Pool Herladen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_apps"}}
+<div class="da-box">
+    <div class="da-box-head">Setup Node.js / Python App ({{.ActiveDomain.Name}})</div>
+    <div class="da-box-body">
+        <p class="muted mb-10">Beschikbare runtimes op server — Node.js: <strong>{{.Data.Isolation.NodeJSVersion}}</strong> | Python: <strong>{{.Data.Isolation.PythonVersion}}</strong>. Elke app draait in jouw geïsoleerde cgroups v2 slice &amp; CageFS en wordt automatisch via Nginx geproxied (incl. WebSockets).</p>
+        <table class="da-table mb-10">
+            <thead><tr><th>Naam</th><th>Runtime</th><th>Pad &amp; URI</th><th>Poort</th><th>Status</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Apps}}
+                <tr>
+                    <td><strong>{{.Name}}</strong><br><span class="muted mono">{{.EntryCmd}}</span></td>
+                    <td><span class="da-badge da-badge-info">{{.Runtime}}</span></td>
+                    <td class="mono">{{.AppRoot}}<br>{{.BaseURI}}</td>
+                    <td class="mono">127.0.0.1:{{.Port}}</td>
+                    <td>{{if eq .Status "running"}}<span class="da-badge da-badge-ok">Running</span>{{else}}<span class="da-badge da-badge-warn">{{.Status}}</span>{{end}}</td>
+                    <td style="white-space:nowrap">
+                        <form method="post" action="/user/apps/control" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="hidden" name="action" value="restart">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Restart</button>
+                        </form>
+                        <form method="post" action="/user/apps/control" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="hidden" name="action" value="{{if eq .Status "running"}}stop{{else}}start{{end}}">
+                            <button type="submit" class="da-btn da-btn-sm">{{if eq .Status "running"}}Stop{{else}}Start{{end}}</button>
+                        </form>
+                        <form method="post" action="/user/apps/delete" class="inline-form" onsubmit="return confirm('App {{.Name}} verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6" class="muted">Nog geen Node.js of Python apps geconfigureerd.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+
+        <form method="post" action="/user/apps/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>App Naam</label><input type="text" name="name" required placeholder="mijn-api">
+            <label>Runtime</label>
+            <select name="runtime"><option value="nodejs">Node.js</option><option value="python">Python (WSGI/ASGI)</option></select>
+            <label>App-map (in homedir)</label><input type="text" name="app_root" required value="domains/{{.ActiveDomain.Name}}/app">
+            <label>URL-pad (Nginx Proxy)</label><input type="text" name="base_uri" value="/app">
+            <label>Startcommando</label><input type="text" name="entry_cmd" required placeholder="node server.js  of  ./venv/bin/gunicorn app:app -b 127.0.0.1:$PORT">
+            <label>Omgevingsvariabelen</label><textarea name="env_vars" rows="3" placeholder="APP_ENV=production"></textarea>
+            <label></label><button type="submit" class="da-btn">App Aanmaken &amp; Starten</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "user_antivirus"}}
+<div class="da-box">
+    <div class="da-box-head">Malware &amp; Virus Scanner (Jouw Account)</div>
+    <div class="da-box-body">
+        <p class="muted mb-10">Scan je websitebestanden op PHP-webshells, kwaadaardige redirects en virussen. Uploads via File Manager en FTP worden automatisch realtime gecontroleerd.</p>
+        <form method="post" action="/user/antivirus/scan" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <select name="scan_type">
+                <option value="quick">Snelle Scan (laatste 24 uur)</option>
+                <option value="full">Volledige Account Scan</option>
+            </select>
+            <button type="submit" class="da-btn">Account Nu Scannen</button>
+        </form>
+        <table class="da-table">
+            <thead><tr><th>Bestand</th><th>Bedreiging</th><th>Engine</th><th>Status</th><th>Datum</th></tr></thead>
+            <tbody>
+                {{range .Data.Findings}}
+                <tr>
+                    <td class="mono">{{.FilePath}}</td>
+                    <td><strong>{{.ThreatName}}</strong></td>
+                    <td><span class="da-badge da-badge-info">{{.Engine}}</span></td>
+                    <td>{{if eq .Status "detected"}}<span class="da-badge da-badge-err">Gedetecteerd</span>{{else}}<span class="da-badge da-badge-warn">{{.Status}}</span>{{end}}</td>
+                    <td class="mono">{{.FoundAt.Format "2006-01-02 15:04"}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="muted">Geen malware of verdachte bestanden gevonden in jouw account.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}

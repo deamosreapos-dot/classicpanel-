@@ -1,0 +1,916 @@
+{{define "admin_users"}}
+<div class="da-box">
+    <div class="da-box-head">
+        <span>Gebruikers &amp; Accounts ({{len .Data.Users}})</span>
+        <a href="/admin/users/new?role=user">+ Nieuw Account</a>
+    </div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead>
+                <tr>
+                    <th>Gebruiker</th><th>Rol</th><th>Pakket</th><th>IP</th><th>Schijf</th><th>Status</th><th>Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Data.Users}}
+                <tr>
+                    <td><strong>{{.Username}}</strong><br><span class="muted">{{.Email}}</span></td>
+                    <td><span class="da-badge da-badge-info">{{.Role}}</span></td>
+                    <td>{{.PackageName}}</td>
+                    <td class="mono">{{.IPAddress}}</td>
+                    <td>{{.DiskUsedMB}} MB</td>
+                    <td>
+                        {{if .Suspended}}<span class="da-badge da-badge-err">Opgeschort</span>
+                        {{else}}<span class="da-badge da-badge-ok">Actief</span>{{end}}
+                    </td>
+                    <td style="white-space:nowrap">
+                        {{if ne .ID $.Actor.ID}}
+                        <form method="post" action="/impersonate" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="user_id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-sm">Login As</button>
+                        </form>
+                        <form method="post" action="/admin/users/suspend" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="user_id" value="{{.ID}}">
+                            <input type="hidden" name="suspend" value="{{if .Suspended}}0{{else}}1{{end}}">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">{{if .Suspended}}Heractiveren{{else}}Schorsen{{end}}</button>
+                        </form>
+                        {{if ne .Username "admin"}}
+                        <form method="post" action="/admin/users/delete" class="inline-form" onsubmit="return confirm('Account {{.Username}} en alle gekoppelde data definitief verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="user_id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                        {{end}}
+                        {{end}}
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_user_new"}}
+<div class="da-box">
+    <div class="da-box-head">Nieuw Account Aanmaken</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/users/create" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Gebruikersnaam</label>
+            <input type="text" name="username" required placeholder="klant01" pattern="[a-z][a-z0-9_-]{1,20}">
+            <label>E-mailadres</label>
+            <input type="email" name="email" required placeholder="klant@voorbeeld.nl">
+            <label>Wachtwoord</label>
+            <input type="password" name="password" required minlength="8">
+            <label>Account Rol</label>
+            <select name="role">
+                <option value="user" {{if eq .Data.DefaultRole "user"}}selected{{end}}>User (Hostingaccount)</option>
+                {{if eq .EffectiveUser.Role "admin"}}
+                <option value="reseller" {{if eq .Data.DefaultRole "reseller"}}selected{{end}}>Reseller</option>
+                <option value="admin" {{if eq .Data.DefaultRole "admin"}}selected{{end}}>Administrator</option>
+                {{end}}
+            </select>
+            <label>Pakket</label>
+            <select name="package_id">
+                {{range .Data.Packages}}
+                <option value="{{.ID}}">{{.Name}} ({{.Type}} — {{limitFmt .DiskQuotaMB}} MB, CPU {{.CPUQuotaPct}}%, RAM {{.MemoryMaxMB}}MB)</option>
+                {{end}}
+            </select>
+            <label>IP-adres</label>
+            <select name="ip_address">
+                {{range .Data.IPs}}
+                <option value="{{.IP}}">{{.IP}} ({{.Status}})</option>
+                {{end}}
+            </select>
+            <label>Eerste Domein (optioneel)</label>
+            <input type="text" name="domain" placeholder="voorbeeld.nl">
+            <label></label>
+            <div><button type="submit" class="da-btn">Account Aanmaken</button> <a href="/admin/users" class="da-btn da-btn-sec">Annuleren</a></div>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_packages"}}
+<div class="da-box">
+    <div class="da-box-head">Pakketten &amp; cgroups v2 Limieten</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead>
+                <tr><th>Naam</th><th>Type</th><th>Disk (MB)</th><th>BW (MB)</th><th>Domeinen</th><th>E-mail / DB</th><th>cgroups (CPU / RAM / Tasks)</th><th>Features</th><th>Actie</th></tr>
+            </thead>
+            <tbody>
+                {{range .Data.Packages}}
+                <tr>
+                    <td><strong>{{.Name}}</strong></td>
+                    <td>{{.Type}}</td>
+                    <td>{{limitFmt .DiskQuotaMB}}</td>
+                    <td>{{limitFmt .BandwidthMB}}</td>
+                    <td>{{limitInt .MaxDomains}}</td>
+                    <td>{{limitInt .MaxEmails}} / {{limitInt .MaxDatabases}}</td>
+                    <td class="mono">{{.CPUQuotaPct}}% / {{.MemoryMaxMB}}MB / {{.TasksMax}}</td>
+                    <td class="muted">{{if .AllowSSL}}SSL {{end}}{{if .AllowDNS}}DNS {{end}}{{if .AllowCron}}Cron {{end}}{{if .AllowGit}}Git {{end}}{{if .AllowRedis}}Redis {{end}}{{if .AllowSSH}}SSH{{end}}</td>
+                    <td>
+                        <form method="post" action="/admin/packages/delete" class="inline-form" onsubmit="return confirm('Pakket verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Nieuw Pakket Toevoegen</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/packages/create" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Pakketnaam</label><input type="text" name="name" required placeholder="Pro-10GB">
+            <label>Type</label>
+            <select name="type"><option value="user">User Pakket</option><option value="reseller">Reseller Pakket</option></select>
+            <label>Schijfquota (MB, 0 = ∞)</label><input type="number" name="disk_quota_mb" value="10240" min="0">
+            <label>Dataverkeer (MB, 0 = ∞)</label><input type="number" name="bandwidth_mb" value="102400" min="0">
+            <label>Max Domeinen (0 = ∞)</label><input type="number" name="max_domains" value="10" min="0">
+            <label>Max E-mailaccounts</label><input type="number" name="max_emails" value="50" min="0">
+            <label>Max Databases</label><input type="number" name="max_databases" value="10" min="0">
+            <label>Max FTP-accounts</label><input type="number" name="max_ftp" value="10" min="0">
+            <label>cgroups CPU Quota (%)</label><input type="number" name="cpu_quota_pct" value="200" min="0" placeholder="100 = 1 core">
+            <label>cgroups RAM Limiet (MB)</label><input type="number" name="memory_max_mb" value="2048" min="0">
+            <label>cgroups Max Processen (NPROC)</label><input type="number" name="tasks_max" value="128" min="0">
+            <label>Entry Processes (LVE EP / PHP-FPM)</label><input type="number" name="entry_processes" value="20" min="1">
+            <label>Disk I/O Read / Write (MB/s, 0 = ∞)</label>
+            <div style="display:flex;gap:6px"><input type="number" name="io_read_mbs" value="0" min="0" style="width:90px"> / <input type="number" name="io_write_mbs" value="0" min="0" style="width:90px"></div>
+            <label>Disk IOPS Read / Write (0 = ∞)</label>
+            <div style="display:flex;gap:6px"><input type="number" name="iops_read" value="0" min="0" style="width:90px"> / <input type="number" name="iops_write" value="0" min="0" style="width:90px"></div>
+            <label>CageFS Isolatie (systemd mount/proc)</label><input type="checkbox" name="cage_enabled" value="1" checked>
+            <label>MariaDB Governor (Conns / Q-uur / Max Sec)</label>
+            <div style="display:flex;gap:6px"><input type="number" name="db_max_conns" value="30" min="0" style="width:75px"> / <input type="number" name="db_max_queries_hr" value="0" min="0" style="width:90px"> / <input type="number" name="db_max_stmt_sec" value="60" min="0" style="width:75px"></div>
+            <label>Redis Max RAM (MB)</label><input type="number" name="redis_max_mb" value="128" min="16">
+            <label>Toegestane Functies</label>
+            <div>
+                <label style="font-weight:normal"><input type="checkbox" name="allow_ssl" value="1" checked> SSL</label>
+                <label style="font-weight:normal"><input type="checkbox" name="allow_dns" value="1" checked> DNS</label>
+                <label style="font-weight:normal"><input type="checkbox" name="allow_cron" value="1" checked> Cron</label>
+                <label style="font-weight:normal"><input type="checkbox" name="allow_git" value="1" checked> Git Deploy</label>
+                <label style="font-weight:normal"><input type="checkbox" name="allow_redis" value="1" checked> Redis/Valkey</label>
+                <label style="font-weight:normal"><input type="checkbox" name="allow_ssh" value="1"> SSH</label>
+            </div>
+            <label></label><button type="submit" class="da-btn">Pakket Opslaan</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_ips"}}
+<div class="da-box">
+    <div class="da-box-head">IP Management</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>IP-adres</th><th>Netmask</th><th>Status</th><th>Nameserver</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.IPs}}
+                <tr>
+                    <td class="mono"><strong>{{.IP}}</strong></td>
+                    <td class="mono">{{.Netmask}}</td>
+                    <td><span class="da-badge da-badge-info">{{.Status}}</span></td>
+                    <td>{{.Nameserver}}</td>
+                    <td>
+                        {{if ne .Status "server"}}
+                        <form method="post" action="/admin/ips/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                        {{else}}<span class="muted">Server IP</span>{{end}}
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/admin/ips/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Nieuw IP-adres</label><input type="text" name="ip" required placeholder="192.168.1.101">
+            <label>Netmask</label><input type="text" name="netmask" value="255.255.255.0">
+            <label>Status</label>
+            <select name="status"><option value="shared">Shared</option><option value="free">Free</option></select>
+            <label></label><button type="submit" class="da-btn">IP Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_services"}}
+<div class="da-box">
+    <div class="da-box-head">Service Monitor (systemd)</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead><tr><th>Service</th><th>Unit</th><th>Status</th><th>RAM</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Services}}
+                <tr>
+                    <td><strong>{{.DisplayName}}</strong></td>
+                    <td class="mono">{{.Name}}</td>
+                    <td>
+                        {{if .Active}}<span class="da-badge da-badge-ok">Active ({{.SubState}})</span>
+                        {{else if .Installed}}<span class="da-badge da-badge-err">Stopped ({{.SubState}})</span>
+                        {{else}}<span class="da-badge da-badge-warn">Niet geïnstalleerd</span>{{end}}
+                    </td>
+                    <td class="mono">{{printf "%.1f" .MemoryMB}} MB</td>
+                    <td style="white-space:nowrap">
+                        {{if .Installed}}
+                        <form method="post" action="/admin/services/control" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="name" value="{{.Name}}">
+                            <input type="hidden" name="action" value="start">
+                            <button type="submit" class="da-btn da-btn-sm">Start</button>
+                        </form>
+                        <form method="post" action="/admin/services/control" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="name" value="{{.Name}}">
+                            <input type="hidden" name="action" value="restart">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Restart</button>
+                        </form>
+                        <form method="post" action="/admin/services/control" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="name" value="{{.Name}}">
+                            <input type="hidden" name="action" value="reload">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Reload</button>
+                        </form>
+                        {{if ne .Name "classicpanel"}}
+                        <form method="post" action="/admin/services/control" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="name" value="{{.Name}}">
+                            <input type="hidden" name="action" value="stop">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Stop</button>
+                        </form>
+                        {{end}}
+                        {{end}}
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_sysinfo"}}
+<div class="da-box">
+    <div class="da-box-head">System Information</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <tbody>
+                <tr><th style="width:220px">Hostname</th><td class="mono">{{.SysInfo.Hostname}}</td></tr>
+                <tr><th>Besturingssysteem</th><td>{{.SysInfo.OSName}}</td></tr>
+                <tr><th>Kernel</th><td class="mono">{{.SysInfo.Kernel}}</td></tr>
+                <tr><th>Uptime</th><td>{{.SysInfo.Uptime}}</td></tr>
+                <tr><th>Load Average</th><td class="mono">{{.SysInfo.LoadAvg}} ({{.SysInfo.CPUCores}} CPU cores)</td></tr>
+                <tr><th>Geheugen (RAM)</th><td>{{.SysInfo.MemUsedMB}} MB / {{.SysInfo.MemTotalMB}} MB</td></tr>
+                <tr><th>Root Schijf (/)</th><td>{{printf "%.2f" .SysInfo.DiskUsedGB}} GB / {{printf "%.2f" .SysInfo.DiskTotalGB}} GB ({{.SysInfo.DiskPct}}%)</td></tr>
+                <tr><th>Primair IP</th><td class="mono">{{.SysInfo.PrimaryIP}}</td></tr>
+                <tr><th>Geïnstalleerde PHP-versies</th><td>{{join .SysInfo.PHPInstalled ", "}}</td></tr>
+                <tr><th>ClassicPanel Versie</th><td><strong>v{{.PanelVersion}}</strong> (Open Source, geen licentielimiet)</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_cgroups"}}
+<div class="da-box">
+    <div class="da-box-head">Native CloudLinux-vervanger: LVE Manager, CageFS &amp; MariaDB Governor</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <tbody>
+                <tr><th style="width:230px">Isolatie Engine</th><td><strong>{{.Data.Isolation.Engine}}</strong></td></tr>
+                <tr><th>cgroups v2 Kernel</th><td>{{if .Data.Isolation.CgroupsV2}}<span class="da-badge da-badge-ok">Actief (Unified Hierarchy)</span>{{else}}<span class="da-badge da-badge-warn">Niet gedetecteerd</span>{{end}}</td></tr>
+                <tr><th>SecureLinks (Symlink/Hardlink)</th><td>{{if .Data.Isolation.SecureLinks}}<span class="da-badge da-badge-ok">Actief (sysctl beschermd)</span>{{else}}<span class="da-badge da-badge-err">Uit</span>{{end}}</td></tr>
+                <tr><th>Actieve CageFS PHP-units</th><td class="mono">{{.Data.Isolation.CageUnitsActive}} geïsoleerde klant-instanties</td></tr>
+                <tr><th>App Runtimes</th><td class="mono">Node.js: {{.Data.Isolation.NodeJSVersion}} | Python: {{.Data.Isolation.PythonVersion}}</td></tr>
+            </tbody>
+        </table>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <form method="post" action="/admin/cgroups/reapply" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn">LVE, CageFS &amp; MariaDB Governor Opnieuw Toepassen</button>
+            </form>
+            <form method="post" action="/admin/cgroups/harden" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn da-btn-sec">Kernel SecureLinks Activeren (sysctl)</button>
+            </form>
+            <a href="/admin/packages" class="da-btn da-btn-sec">Pakketlimieten Bewerken</a>
+        </div>
+
+        <table class="da-table">
+            <thead>
+                <tr>
+                    <th>Account</th><th>CageFS</th><th>CPU / Throttles</th><th>RAM / OOM</th><th>PIDs / EP</th><th>Disk I/O &amp; IOPS</th><th>MariaDB Gov</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Data.Stats}}
+                <tr>
+                    <td><strong>{{.Username}}</strong><br><span class="muted">UID {{.LinuxUID}}</span></td>
+                    <td>{{if .CageEnabled}}<span class="da-badge da-badge-ok">Cage Aan</span>{{else}}<span class="da-badge da-badge-warn">Uit</span>{{end}}</td>
+                    <td class="mono">{{if gt .CPUQuotaPct 0}}{{.CPUQuotaPct}}%{{else}}∞{{end}}<br><span class="muted">faults: {{.CPUThrottled}}</span></td>
+                    <td class="mono">{{printf "%.1f" .MemoryMB}} / {{if gt .MemoryMaxMB 0}}{{.MemoryMaxMB}}MB{{else}}∞{{end}}<br><span class="muted">OOM: {{.MemOOMKills}}</span></td>
+                    <td class="mono">{{.PidsCurrent}} / {{if gt .TasksMax 0}}{{.TasksMax}}{{else}}∞{{end}}<br><span class="muted">EP: {{.EntryProcesses}}</span></td>
+                    <td class="mono">{{.IOReadMBs}}/{{.IOWriteMBs}} MB/s<br><span class="muted">IOPS: {{.IOPSRead}}/{{.IOPSWrite}}</span></td>
+                    <td class="mono">{{.DBMaxConns}} conn<br><span class="muted">{{.DBMaxStmtSec}}s max</span></td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_bfm"}}
+<div class="da-box">
+    <div class="da-box-head">Brute Force Monitor (Firewalld / nftables)</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/bfm/block" class="mb-10" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="text" name="ip" placeholder="Handmatig IP blokkeren (bijv. 203.0.113.5)" required style="min-width:260px">
+            <button type="submit" class="da-btn da-btn-danger">IP Blokkeren</button>
+        </form>
+        <table class="da-table">
+            <thead><tr><th>IP-adres</th><th>Service</th><th>Laatste gebruiker</th><th>Pogingen</th><th>Status</th><th>Laatst gezien</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Events}}
+                <tr>
+                    <td class="mono"><strong>{{.IP}}</strong></td>
+                    <td>{{.Service}}</td>
+                    <td class="mono">{{.Username}}</td>
+                    <td>{{.Attempts}}</td>
+                    <td>{{if .Blocked}}<span class="da-badge da-badge-err">Geblokkeerd</span>{{else}}<span class="da-badge da-badge-warn">Geregistreerd</span>{{end}}</td>
+                    <td class="mono">{{.LastSeen.Format "2006-01-02 15:04"}}</td>
+                    <td>
+                        {{if .Blocked}}
+                        <form method="post" action="/admin/bfm/unblock" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="ip" value="{{.IP}}">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Deblokkeer</button>
+                        </form>
+                        {{end}}
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="7" class="muted">Geen brute-force pogingen geregistreerd.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_updates"}}
+<div class="da-box">
+    <div class="da-box-head">ClassicPanel Self-Updater (Atomair + Rollback)</div>
+    <div class="da-box-body">
+        <p>Huidige versie: <strong>v{{.PanelVersion}}</strong> | Update-repo: <span class="mono">{{if .Data.UpdateRepo}}{{.Data.UpdateRepo}}{{else}}(niet ingesteld — stel in bij Administrator Settings){{end}}</span></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <form method="post" action="/admin/updates/panel-release" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn">Update via GitHub Release (SHA-256 + Ed25519)</button>
+            </form>
+            <form method="post" action="/admin/updates/panel-git" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn da-btn-sec">Update vanuit lokale Git-bron (/opt/classicpanel-src)</button>
+            </form>
+            <form method="post" action="/admin/updates/panel-rollback" class="inline-form" onsubmit="return confirm('Terugkeren naar vorige ClassicPanel binary?')">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn da-btn-danger">Rollback naar .prev</button>
+            </form>
+        </div>
+        {{if .Data.UpdateOutput}}<pre class="da-code mt-10">{{.Data.UpdateOutput}}</pre>{{end}}
+    </div>
+</div>
+
+<div class="da-box" id="php">
+    <div class="da-box-head">Remi Multi-PHP Beheer (Zonder Broncode-Compilatie)</div>
+    <div class="da-box-body">
+        <p>Geïnstalleerde PHP-FPM versies op deze server: <strong>{{join .SysInfo.PHPInstalled ", "}}</strong></p>
+        <form method="post" action="/admin/updates/install-php" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label><strong>Extra PHP-versie installeren via Remi RPM:</strong></label>
+            <select name="version">
+                <option value="8.1">PHP 8.1</option>
+                <option value="8.2">PHP 8.2</option>
+                <option value="8.3" selected>PHP 8.3</option>
+                <option value="8.4">PHP 8.4</option>
+                <option value="8.5">PHP 8.5</option>
+            </select>
+            <button type="submit" class="da-btn">Installeer PHP-FPM</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">AlmaLinux / Rocky Linux 9 Systeemupdates (DNF)</div>
+    <div class="da-box-body">
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+            <form method="post" action="/admin/updates/dnf" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="security" value="1">
+                <button type="submit" class="da-btn">Alleen Beveiligingsupdates (dnf --security)</button>
+            </form>
+            <form method="post" action="/admin/updates/dnf" class="inline-form" onsubmit="return confirm('Alle beschikbare RPM-pakketten bijwerken?')">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="security" value="0">
+                <button type="submit" class="da-btn da-btn-sec">Alle Pakketten Bijwerken (dnf upgrade)</button>
+            </form>
+        </div>
+        <table class="da-table">
+            <thead><tr><th>Pakket</th><th>Nieuwe Versie</th><th>Repository</th></tr></thead>
+            <tbody>
+                {{range .Data.OSUpdates}}
+                <tr><td class="mono">{{.Name}}</td><td class="mono">{{.Version}}</td><td>{{.Repo}}</td></tr>
+                {{else}}
+                <tr><td colspan="3" class="muted">Alle OS- en PHP-pakketten zijn up-to-date.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_cluster"}}
+<div class="da-box">
+    <div class="da-box-head">Multi-Server Setup (DNS Clustering)</div>
+    <div class="da-box-body">
+        <p class="muted mb-10">Koppel meerdere eigen ClassicPanel-servers via HMAC-SHA256 beveiligde API-synchronisatie. Elke DNS-wijziging wordt automatisch gerepliceerd naar gekoppelde servers.</p>
+        <p class="mb-10"><strong>Lokale Cluster Secret (gebruik dit als API Key op andere servers die naar deze server pushen):</strong><br>
+        <code class="mono">{{.Data.LocalSecret}}</code></p>
+        <table class="da-table mb-10">
+            <thead><tr><th>Naam</th><th>Host : Poort</th><th>DNS Push</th><th>Laatste Sync</th><th>Status</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Nodes}}
+                <tr>
+                    <td><strong>{{.Name}}</strong></td>
+                    <td class="mono">{{.Host}}:{{.Port}}</td>
+                    <td>{{if .SyncDNS}}<span class="da-badge da-badge-ok">Aan</span>{{else}}Uit{{end}}</td>
+                    <td class="mono">{{.LastSyncAt}}</td>
+                    <td>{{.LastStatus}}</td>
+                    <td style="white-space:nowrap">
+                        <form method="post" action="/admin/cluster/test" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Test</button>
+                        </form>
+                        <form method="post" action="/admin/cluster/delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6" class="muted">Nog geen cluster-servers gekoppeld.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+        <form method="post" action="/admin/cluster/add" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Server Naam</label><input type="text" name="name" required placeholder="ns2-ams">
+            <label>IP of Hostname</label><input type="text" name="host" required placeholder="192.168.1.202">
+            <label>Poort</label><input type="number" name="port" value="2222">
+            <label>Remote Cluster Secret</label><input type="text" name="api_key" required>
+            <label>DNS Zones Pushen</label><input type="checkbox" name="sync_dns" value="1" checked>
+            <label></label><button type="submit" class="da-btn">Cluster Server Toevoegen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_backups"}}
+<div class="da-box">
+    <div class="da-box-head">Admin Backup / Transfer</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/backups/run" class="da-form-grid mb-10">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Gebruiker</label>
+            <select name="username">
+                <option value="all">-- Alle gebruikers --</option>
+                {{range .Data.Users}}
+                <option value="{{.Username}}">{{.Username}} ({{.Role}})</option>
+                {{end}}
+            </select>
+            <label>Doelmap op server</label>
+            <input type="text" name="dest_path" value="{{.Data.DefaultDir}}">
+            <label></label>
+            <button type="submit" class="da-btn">Backup Nu Uitvoeren</button>
+        </form>
+        <table class="da-table">
+            <thead><tr><th>ID</th><th>Target</th><th>Doelpad</th><th>Status</th><th>Laatste Run</th><th>Bestand</th></tr></thead>
+            <tbody>
+                {{range .Data.Jobs}}
+                <tr>
+                    <td>#{{.ID}}</td><td>{{.TargetUsers}}</td><td class="mono">{{.DestPath}}</td>
+                    <td><span class="da-badge {{if eq .Status "completed"}}da-badge-ok{{else}}da-badge-warn{{end}}">{{.Status}}</span></td>
+                    <td class="mono">{{.LastRunAt}}</td><td class="mono">{{.LastFile}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6" class="muted">Nog geen backups uitgevoerd.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_da_import"}}
+<div class="da-box">
+    <div class="da-box-head">DirectAdmin Backup Importer (Migratie)</div>
+    <div class="da-box-body">
+        <p class="mb-10">Importeer rechtstreeks bestaande DirectAdmin-backups (<code>user.admin.&lt;klant&gt;.tar.gz</code> of <code>.tar.zst</code>). Domeinen, bestanden, DNS-zones, mailboxen, forwarders, MariaDB-databases en cronjobs worden automatisch overgenomen.</p>
+        <form method="post" action="/admin/da-import/run" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Pad naar DA-backup op server</label>
+            <input type="text" name="archive_path" required placeholder="/home/admin/admin_backups/user.admin.klant.tar.gz">
+            <label>Toewijzen aan IP</label>
+            <input type="text" name="ip_address" value="{{.SysInfo.PrimaryIP}}">
+            <label></label>
+            <button type="submit" class="da-btn">DirectAdmin Backup Importeren</button>
+        </form>
+        {{if .Data.Report}}
+        <div class="da-code mt-10">
+Import voltooid voor gebruiker: {{.Data.Report.Username}} ({{.Data.Report.Email}})
+Tijdelijk wachtwoord (direct aanpassen): {{.Data.Report.TempPassword}}
+Domeinen: {{join .Data.Report.DomainsImported ", "}}
+Databases: {{join .Data.Report.DatabasesImported ", "}}
+E-mailaccounts: {{.Data.Report.EmailsImported}} | Forwarders: {{.Data.Report.ForwardersImported}}
+DNS-records: {{.Data.Report.DNSRecordsImported}} | Cronjobs: {{.Data.Report.CronJobsImported}} | Bestanden: {{.Data.Report.FilesExtracted}}
+{{if .Data.Report.Warnings}}Waarschuwingen:
+{{join .Data.Report.Warnings "\n"}}{{end}}
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}
+
+{{define "admin_dns"}}
+<div class="da-box">
+    <div class="da-box-head">DNS Administration (Alle Domeinen op Server)</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead><tr><th>Domein</th><th>Eigenaar</th><th>Webstack / PHP</th><th>SSL</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Domains}}
+                <tr>
+                    <td><strong>{{.Name}}</strong></td>
+                    <td>{{.Username}}</td>
+                    <td class="mono">{{.WebStack}} / PHP {{.PHPVersion}}</td>
+                    <td>{{if .SSLEnabled}}<span class="da-badge da-badge-ok">{{.SSLProvider}}</span>{{else}}<span class="muted">Uit</span>{{end}}</td>
+                    <td><a href="/user/dns?domain_id={{.ID}}" class="da-btn da-btn-sec da-btn-sm">DNS Zone Bewerken</a></td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="muted">Nog geen domeinen op de server.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_settings"}}
+<div class="da-box">
+    <div class="da-box-head">Administrator Settings</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/settings/save" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Server Hostname</label><input type="text" name="hostname" value="{{.Data.Cfg.Hostname}}">
+            <label>Primair Server IP</label><input type="text" name="server_ip" value="{{.Data.Cfg.ServerIP}}">
+            <label>Nameserver 1 (NS1)</label><input type="text" name="ns1" value="{{.Data.Cfg.Nameserver1}}">
+            <label>Nameserver 2 (NS2)</label><input type="text" name="ns2" value="{{.Data.Cfg.Nameserver2}}">
+            <label>Standaard PHP-versie</label>
+            <select name="default_php">
+                {{range .SysInfo.PHPInstalled}}
+                <option value="{{.}}" {{if eq $.Data.Cfg.DefaultPHP .}}selected{{end}}>PHP {{.}}</option>
+                {{end}}
+            </select>
+            <label>Standaard Webserver Stack</label>
+            <select name="default_web_stack">
+                <option value="nginx_apache" {{if eq .Data.Cfg.DefaultWebStack "nginx_apache"}}selected{{end}}>Nginx Reverse Proxy + Apache httpd (.htaccess ondersteund)</option>
+                <option value="apache" {{if eq .Data.Cfg.DefaultWebStack "apache"}}selected{{end}}>Puur Apache httpd + PHP-FPM</option>
+                <option value="nginx" {{if eq .Data.Cfg.DefaultWebStack "nginx"}}selected{{end}}>Puur Nginx + PHP-FPM</option>
+            </select>
+            <label>Update GitHub Repo</label><input type="text" name="update_repo_url" value="{{.Data.Cfg.UpdateRepoURL}}" placeholder="gebruiker/classicpanel">
+            <label>Ed25519 Update Public Key</label><input type="text" name="update_public_key" value="{{.Data.Cfg.UpdatePublicKey}}" placeholder="(optioneel hex)">
+            <label></label><button type="submit" class="da-btn">Instellingen Opslaan</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box" id="ssl">
+    <div class="da-box-head">Panel SSL Certificaat (Poort 2222)</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/settings/panel-ssl" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Panel Hostname</label><input type="text" name="hostname" value="{{.Data.Cfg.Hostname}}" required>
+            <label>Let's Encrypt E-mail</label><input type="email" name="email" value="{{.Actor.Email}}" required>
+            <label></label><button type="submit" class="da-btn">Let's Encrypt SSL voor Panel Aanvragen</button>
+        </form>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_audit"}}
+<div class="da-box">
+    <div class="da-box-head">Audit Logboek (Laatste 100 acties)</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead><tr><th>Tijd</th><th>Gebruiker</th><th>Actie</th><th>Doel</th><th>IP</th><th>Details</th></tr></thead>
+            <tbody>
+                {{range .Data.Logs}}
+                <tr>
+                    <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
+                    <td><strong>{{.ActorName}}</strong></td>
+                    <td>{{.Action}}</td>
+                    <td class="mono">{{.Target}}</td>
+                    <td class="mono">{{.IP}}</td>
+                    <td>{{.Details}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "admin_antivirus"}}
+<div class="da-box">
+    <div class="da-box-head">Antivirus &amp; Malware Scanner (ClamAV + Rspamd Mail AV + Go Webshell Engine)</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <tbody>
+                <tr><th style="width:230px">Go PHP/Webshell Engine</th><td><span class="da-badge da-badge-ok">Altijd Actief (&lt; 20 MB RAM + Real-Time Upload Scan)</span></td></tr>
+                <tr><th>ClamAV Daemon (clamd@scan)</th><td>
+                    {{if .Data.AV.ClamdActive}}<span class="da-badge da-badge-ok">Actief ({{printf "%.0f" .Data.AV.ClamdMemoryMB}} MB RAM)</span>
+                    {{else if .Data.AV.ClamdInstalled}}<span class="da-badge da-badge-warn">Gestopt (bespaart RAM — start via Service Monitor of Mail AV)</span>
+                    {{else}}<span class="da-badge da-badge-warn">Niet geïnstalleerd</span>{{end}}
+                </td></tr>
+                <tr><th>Virusdefinities (freshclam)</th><td class="mono">{{.Data.AV.SignatureDate}} {{if .Data.AV.FreshclamActive}}<span class="da-badge da-badge-ok">Auto-update aan</span>{{end}}</td></tr>
+                <tr><th>Rspamd SMTP Mail Antivirus</th><td>
+                    {{if .Data.AV.RspamdMailAV}}<span class="da-badge da-badge-ok">Actief (geïnfecteerde mail wordt bij SMTP geweigerd)</span>
+                    {{else}}<span class="da-badge da-badge-warn">Uitgeschakeld</span>{{end}}
+                </td></tr>
+            </tbody>
+        </table>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <form method="post" action="/admin/antivirus/freshclam" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn da-btn-sec">Virusdefinities Updaten (freshclam)</button>
+            </form>
+            <form method="post" action="/admin/antivirus/mail-toggle" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="enable" value="{{if .Data.AV.RspamdMailAV}}0{{else}}1{{end}}">
+                <button type="submit" class="da-btn {{if .Data.AV.RspamdMailAV}}da-btn-sec{{end}}">
+                    {{if .Data.AV.RspamdMailAV}}Mail Antivirus Uitschakelen{{else}}Rspamd + ClamAV Mail Antivirus Inschakelen{{end}}
+                </button>
+            </form>
+        </div>
+
+        <form method="post" action="/admin/antivirus/scan" class="da-form-grid">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Doel</label>
+            <select name="target_user">
+                <option value="all">-- Hele server (/home) --</option>
+                {{range .Data.Users}}<option value="{{.Username}}">{{.Username}}</option>{{end}}
+            </select>
+            <label>Scantype</label>
+            <select name="scan_type">
+                <option value="quick">Quick Scan (bestanden gewijzigd laatste 24 uur)</option>
+                <option value="full">Volledige Scan (alle PHP, scripts &amp; archieven)</option>
+            </select>
+            <label>Auto-Quarantaine</label>
+            <label style="font-weight:normal"><input type="checkbox" name="auto_quarantine" value="1"> Gevonden bedreigingen direct veilig in quarantaine plaatsen</label>
+            <label></label><button type="submit" class="da-btn">Scan Nu Starten</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Gevonden Bedreigingen &amp; Quarantaine ({{len .Data.Findings}})</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead><tr><th>Account</th><th>Bestand</th><th>Bedreiging / Engine</th><th>Status</th><th>Acties</th></tr></thead>
+            <tbody>
+                {{range .Data.Findings}}
+                <tr>
+                    <td><strong>{{.Username}}</strong></td>
+                    <td class="mono" style="word-break:break-all">{{.FilePath}}<br><span class="muted">{{.Snippet}}</span></td>
+                    <td><strong>{{.ThreatName}}</strong><br><span class="da-badge da-badge-info">{{.Engine}}</span></td>
+                    <td>
+                        {{if eq .Status "detected"}}<span class="da-badge da-badge-err">Gedetecteerd</span>
+                        {{else if eq .Status "quarantined"}}<span class="da-badge da-badge-warn">Quarantaine</span>
+                        {{else}}<span class="da-badge da-badge-ok">{{.Status}}</span>{{end}}
+                    </td>
+                    <td style="white-space:nowrap">
+                        {{if eq .Status "detected"}}
+                        <form method="post" action="/admin/antivirus/action" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="hidden" name="action" value="quarantine">
+                            <button type="submit" class="da-btn da-btn-sm">Quarantaine</button>
+                        </form>
+                        {{end}}
+                        {{if eq .Status "quarantined"}}
+                        <form method="post" action="/admin/antivirus/action" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="hidden" name="action" value="restore">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Herstel</button>
+                        </form>
+                        {{end}}
+                        {{if or (eq .Status "detected") (eq .Status "quarantined")}}
+                        <form method="post" action="/admin/antivirus/action" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="hidden" name="action" value="whitelist">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Whitelist</button>
+                        </form>
+                        <form method="post" action="/admin/antivirus/action" class="inline-form" onsubmit="return confirm('Bestand definitief verwijderen?')">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <input type="hidden" name="action" value="delete">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                        {{end}}
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="muted">Geen bedreigingen gevonden — server is schoon.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Scangeschiedenis &amp; SHA-256 Whitelist</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <thead><tr><th>Datum</th><th>Doel</th><th>Type</th><th>Bestanden</th><th>Hits</th><th>Status</th></tr></thead>
+            <tbody>
+                {{range .Data.Scans}}
+                <tr><td class="mono">{{.FinishedAt}}</td><td>{{.TargetUser}}</td><td>{{.ScanType}}</td><td class="mono">{{.FilesScanned}}</td><td class="mono">{{.ThreatsFound}}</td><td><span class="da-badge da-badge-ok">{{.Status}}</span></td></tr>
+                {{else}}<tr><td colspan="6" class="muted">Nog geen scans uitgevoerd.</td></tr>{{end}}
+            </tbody>
+        </table>
+        {{if .Data.Whitelist}}
+        <table class="da-table">
+            <thead><tr><th>SHA-256 Whitelist</th><th>Pad</th><th>Notitie</th><th>Actie</th></tr></thead>
+            <tbody>
+                {{range .Data.Whitelist}}
+                <tr>
+                    <td class="mono">{{.SHA256}}</td><td class="mono">{{.PathPattern}}</td><td>{{.Note}}</td>
+                    <td>
+                        <form method="post" action="/admin/antivirus/whitelist-delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        {{end}}
+    </div>
+</div>
+{{end}}
+
+{{define "admin_firewall"}}
+<div class="da-box">
+    <div class="da-box-head">Productie-Firewall &amp; Intrusion Prevention (CSF/LFD-vervanger)</div>
+    <div class="da-box-body">
+        <table class="da-table mb-10">
+            <tbody>
+                <tr><th style="width:230px">Firewalld (nftables)</th><td>{{if .Data.FW.FirewalldActive}}<span class="da-badge da-badge-ok">Actief (Zone: {{.Data.FW.DefaultZone}})</span>{{else}}<span class="da-badge da-badge-err">Gestopt</span>{{end}}</td></tr>
+                <tr><th>Fail2Ban IPS</th><td>{{if .Data.FW.Fail2BanActive}}<span class="da-badge da-badge-ok">Actief ({{len .Data.FW.Jails}} jails)</span>{{else}}<span class="da-badge da-badge-warn">Niet actief</span>{{end}}</td></tr>
+                <tr><th>SYN-Flood / Kernel Hardening</th><td>{{if .Data.FW.SynCookies}}<span class="da-badge da-badge-ok">Actief (tcp_syncookies + rp_filter)</span>{{else}}<span class="da-badge da-badge-warn">Uit</span>{{end}}</td></tr>
+                <tr><th>Jouw huidige Admin-IP</th><td class="mono"><strong>{{.Data.ClientIP}}</strong> <span class="muted">(beveiligd tegen zelf-lockout)</span></td></tr>
+                <tr><th>Openstaande Poorten</th><td class="mono">{{join .Data.FW.OpenPorts ", "}}</td></tr>
+            </tbody>
+        </table>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <form method="post" action="/admin/firewall/rule-add" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <input type="hidden" name="action" value="allow">
+                <input type="hidden" name="source_ip" value="{{.Data.ClientIP}}">
+                <input type="hidden" name="comment" value="Admin eigen IP (anti-lockout)">
+                <button type="submit" class="da-btn">Whitelist Mijn Eigen IP ({{.Data.ClientIP}})</button>
+            </form>
+            <form method="post" action="/admin/firewall/harden" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn da-btn-sec">SYN-Flood &amp; Anti-Spoofing Activeren</button>
+            </form>
+            <form method="post" action="/admin/firewall/sync" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="da-btn da-btn-sec">Firewall Regels Synchroniseren</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">IP / CIDR Allowlist &amp; Denylist (csf.allow / csf.deny)</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/firewall/rule-add" class="da-form-grid mb-10">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <label>Actie</label>
+            <select name="action">
+                <option value="deny">Blokkeren (DROP — Denylist)</option>
+                <option value="allow">Toestaan (ACCEPT — Allowlist / Whitelist)</option>
+            </select>
+            <label>IP-adres of CIDR</label><input type="text" name="source_ip" placeholder="203.0.113.45 of 203.0.113.0/24">
+            <label>Specifieke Poort (optioneel)</label>
+            <div style="display:flex;gap:6px">
+                <input type="text" name="port" placeholder="leeg = alle poorten" style="width:160px">
+                <select name="proto"><option value="tcp">TCP</option><option value="udp">UDP</option></select>
+            </div>
+            <label>Duur (uren, 0 = permanent)</label><input type="number" name="ttl_hours" value="0" min="0">
+            <label>Notitie</label><input type="text" name="comment" placeholder="Kantoor IP / Port scanner">
+            <label></label><button type="submit" class="da-btn">Firewallregel Toevoegen</button>
+        </form>
+
+        <table class="da-table">
+            <thead><tr><th>Actie</th><th>IP / CIDR</th><th>Poort</th><th>Verloopt</th><th>Notitie</th><th>Verwijder</th></tr></thead>
+            <tbody>
+                {{range .Data.Rules}}
+                <tr>
+                    <td>{{if eq .Action "allow"}}<span class="da-badge da-badge-ok">ALLOW</span>{{else}}<span class="da-badge da-badge-err">DENY</span>{{end}}</td>
+                    <td class="mono"><strong>{{if .SourceIP}}{{.SourceIP}}{{else}}*{{end}}</strong></td>
+                    <td class="mono">{{if .Port}}{{.Port}}/{{.Proto}}{{else}}alle{{end}}</td>
+                    <td class="mono">{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}Permanent{{end}}</td>
+                    <td>{{.Comment}}</td>
+                    <td>
+                        <form method="post" action="/admin/firewall/rule-delete" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button type="submit" class="da-btn da-btn-danger da-btn-sm">Verwijder</button>
+                        </form>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6" class="muted">Nog geen eigen IP allow/deny regels opgeslagen.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Poortbeheer (TCP / UDP)</div>
+    <div class="da-box-body">
+        <form method="post" action="/admin/firewall/port" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="text" name="port" required placeholder="Poort (bijv. 8080 of 35000-35999)">
+            <select name="proto"><option value="tcp">TCP</option><option value="udp">UDP</option></select>
+            <select name="op"><option value="open">Poort Openen</option><option value="close">Poort Sluiten</option></select>
+            <button type="submit" class="da-btn">Toepassen</button>
+        </form>
+    </div>
+</div>
+
+<div class="da-box">
+    <div class="da-box-head">Fail2Ban IPS Jails (SSH, Mail, FTP, Nginx)</div>
+    <div class="da-box-body">
+        <table class="da-table">
+            <thead><tr><th>Jail</th><th>Actief Geblokkeerd</th><th>Totaal Geblokkeerd</th><th>Geblokkeerde IP's</th></tr></thead>
+            <tbody>
+                {{range $j := .Data.FW.Jails}}
+                <tr>
+                    <td class="mono"><strong>{{$j.Name}}</strong></td>
+                    <td class="mono">{{$j.CurrentlyBanned}}</td>
+                    <td class="mono">{{$j.TotalBanned}}</td>
+                    <td>
+                        {{range $bip := $j.BannedIPs}}
+                        <span class="mono">{{$bip}}</span>
+                        <form method="post" action="/admin/firewall/f2b-unban" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="jail" value="{{$j.Name}}">
+                            <input type="hidden" name="ip" value="{{$bip}}">
+                            <button type="submit" class="da-btn da-btn-sec da-btn-sm">Unban</button>
+                        </form>
+                        {{else}}<span class="muted">Geen actieve bans</span>{{end}}
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="4" class="muted">Fail2Ban is niet actief of heeft nog geen jails.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}

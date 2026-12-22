@@ -1,0 +1,692 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# ClassicPanel Full-Stack Installer for AlmaLinux / Rocky Linux 9 (RHEL 9/10)
+# DirectAdmin-vervanger met klassieke Enhanced UI & ingebouwde Pro Pack-functies
+#
+# Gebruik:
+#   1) Vanuit uitgepakt pakket (zonder Git):
+#        sudo bash installer/install-alma9.sh --local
+#   2) Direct vanuit eigen Git repository:
+#        sudo bash install-alma9.sh --repo https://github.com/<user>/classicpanel.git
+#   3) Direct vanuit GitHub Release binary (zonder Go op server):
+#        sudo bash install-alma9.sh --release-repo <user>/classicpanel
+# ==============================================================================
+set -euo pipefail
+
+GO_VERSION="1.24.2"
+INSTALL_DIR="/usr/local/classicpanel"
+SRC_DIR="/opt/classicpanel-src"
+CONF_DIR="/etc/classicpanel"
+DATA_DIR="/var/lib/classicpanel"
+LOG_FILE="/var/log/classicpanel-install.log"
+
+MODE="auto"
+GIT_REPO=""
+RELEASE_REPO=""
+SERVER_HOSTNAME="$(hostname -f 2>/dev/null || hostname)"
+SERVER_IP=""
+NS1=""
+NS2=""
+ADMIN_PASS=""
+PHP_VERSIONS="8.2 8.3 8.4"
+SKIP_MAIL="0"
+CLAMAV_MODE="auto"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOCAL_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+log() {
+    echo -e "\033[1;34m[ClassicPanel]\033[0m $*" | tee -a "${LOG_FILE}"
+}
+warn() {
+    echo -e "\033[1;33m[WAARSCHUWING]\033[0m $*" | tee -a "${LOG_FILE}"
+}
+fail() {
+    echo -e "\033[1;31m[FOUT]\033[0m $*" | tee -a "${LOG_FILE}" >&2
+    exit 1
+}
+
+usage() {
+    cat <<EOF
+ClassicPanel Installer voor AlmaLinux / Rocky Linux 9
+
+Opties:
+  --local                     Bouw vanuit de lokale bronmap (${LOCAL_ROOT})
+  --repo <git-url>            Kloon broncode van Git en bouw op de server
+  --release-repo <owner/repo> Download voorgebouwde Linux binary uit GitHub Releases
+  --hostname <fqdn>           Server hostname (standaard: ${SERVER_HOSTNAME})
+  --ip <ipv4>                 Primair server IPv4-adres (automatisch gedetecteerd)
+  --ns1 <fqdn>                Nameserver 1 (standaard: ns1.<hostname>)
+  --ns2 <fqdn>                Nameserver 2 (standaard: ns2.<hostname>)
+  --admin-pass <wachtwoord>   Wachtwoord voor admin (anders willekeurig gegenereerd)
+  --php-versions "8.2 8.3 8.4" Te installeren Remi PHP-versies
+  --enable-clamav             Forceer activeren van clamd@scan + Rspamd Mail AV
+  --skip-clamav               Installeer ClamAV niet als actieve daemon (gebruik alleen Go webshell scanner)
+  --skip-mail                 Sla Postfix/Dovecot/Rspamd installatie over
+  -h, --help                  Toon deze hulp
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --local) MODE="local"; shift ;;
+        --repo) MODE="git"; GIT_REPO="${2:-}"; shift 2 ;;
+        --release-repo) MODE="release"; RELEASE_REPO="${2:-}"; shift 2 ;;
+        --hostname) SERVER_HOSTNAME="${2:-}"; shift 2 ;;
+        --ip) SERVER_IP="${2:-}"; shift 2 ;;
+        --ns1) NS1="${2:-}"; shift 2 ;;
+        --ns2) NS2="${2:-}"; shift 2 ;;
+        --admin-pass) ADMIN_PASS="${2:-}"; shift 2 ;;
+        --php-versions) PHP_VERSIONS="${2:-}"; shift 2 ;;
+        --enable-clamav) CLAMAV_MODE="on"; shift ;;
+        --skip-clamav) CLAMAV_MODE="off"; shift ;;
+        --skip-mail) SKIP_MAIL="1"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) fail "Onbekende optie: $1 (gebruik --help)" ;;
+    esac
+done
+
+[[ "${EUID}" -eq 0 ]] || fail "Voer dit script uit als root (sudo bash $0 ...)."
+
+mkdir -p "$(dirname "${LOG_FILE}")"
+touch "${LOG_FILE}"
+
+# Detect mode if auto
+if [[ "${MODE}" == "auto" ]]; then
+    if [[ -f "${LOCAL_ROOT}/go.mod" ]]; then
+        MODE="local"
+    else
+        fail "Geen lokale go.mod gevonden. Gebruik --local, --repo <url> of --release-repo <owner/repo>."
+    fi
+fi
+
+# Detect OS major version
+EL_VER="9"
+if [[ -f /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    source /etc/os-release
+    log "Gedetecteerd OS: ${PRETTY_NAME:-Onbekend}"
+    EL_VER="${VERSION_ID%%.*}"
+    if [[ "${EL_VER}" != "9" && "${EL_VER}" != "10" ]]; then
+        warn "Dit script is geoptimaliseerd voor AlmaLinux / Rocky Linux 9 (gedetecteerd: ${PRETTY_NAME:-onbekend})."
+    fi
+else
+    warn "/etc/os-release niet gevonden."
+fi
+
+# Detect primary IPv4
+if [[ -z "${SERVER_IP}" ]]; then
+    SERVER_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1 || true)"
+    [[ -n "${SERVER_IP}" ]] || SERVER_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
+fi
+[[ -n "${NS1}" ]] || NS1="ns1.${SERVER_HOSTNAME}"
+[[ -n "${NS2}" ]] || NS2="ns2.${SERVER_HOSTNAME}"
+[[ -n "${ADMIN_PASS}" ]] || ADMIN_PASS="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 16)"
+
+log "Hostname: ${SERVER_HOSTNAME} | IP: ${SERVER_IP} | Modus: ${MODE}"
+log "Installatiestap 1/9: Repositories (CRB, EPEL, Remi, Rspamd) configureren..."
+
+dnf -y install dnf-plugins-core curl wget tar zstd git openssl cronie firewalld policycoreutils-python-utils >>"${LOG_FILE}" 2>&1
+dnf config-manager --set-enabled crb >>"${LOG_FILE}" 2>&1 || true
+dnf -y install epel-release >>"${LOG_FILE}" 2>&1
+
+if ! rpm -q remi-release >/dev/null 2>&1; then
+    dnf -y install "https://rpms.remirepo.net/enterprise/remi-release-${EL_VER}.rpm" >>"${LOG_FILE}" 2>&1
+fi
+
+if [[ "${SKIP_MAIL}" != "1" && ! -f /etc/yum.repos.d/rspamd.repo ]]; then
+    curl -fsSL "https://rspamd.com/rpm-stable/centos-${EL_VER}/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo || \
+        curl -fsSL "https://rspamd.com/rpm-stable/centos-9/rspamd.repo" -o /etc/yum.repos.d/rspamd.repo
+fi
+
+dnf makecache >>"${LOG_FILE}" 2>&1
+
+log "Installatiestap 2/9: Webserver (Nginx + Apache httpd), MariaDB, BIND 9, Pure-FTPd, Certbot, Node.js, Python, Fail2Ban, ClamAV en Valkey installeren..."
+dnf -y install \
+    nginx httpd mod_ssl httpd-tools \
+    mariadb-server mariadb \
+    bind bind-utils \
+    pure-ftpd \
+    certbot python3-certbot-nginx \
+    nodejs npm python3 python3-pip \
+    fail2ban fail2ban-firewalld \
+    clamav clamd clamav-update \
+    phpMyAdmin >>"${LOG_FILE}" 2>&1
+
+# Valkey (RHEL 9.5+/EPEL) met automatische fallback naar Redis
+VALKEY_BIN="/usr/bin/valkey-server"
+if dnf -y install valkey >>"${LOG_FILE}" 2>&1; then
+    VALKEY_BIN="$(command -v valkey-server || echo /usr/bin/valkey-server)"
+else
+    dnf -y install redis >>"${LOG_FILE}" 2>&1
+    VALKEY_BIN="$(command -v redis-server || echo /usr/bin/redis-server)"
+fi
+
+log "Installatiestap 3/9: Remi Multi-PHP (${PHP_VERSIONS}) installeren..."
+for ver in ${PHP_VERSIONS}; do
+    short="${ver//./}"
+    log "  -> php${short}-php-fpm + extensies..."
+    dnf -y install \
+        "php${short}-php-fpm" "php${short}-php-cli" "php${short}-php-common" \
+        "php${short}-php-mysqlnd" "php${short}-php-mbstring" "php${short}-php-xml" \
+        "php${short}-php-gd" "php${short}-php-intl" "php${short}-php-zip" \
+        "php${short}-php-opcache" "php${short}-php-bcmath" "php${short}-php-soap" \
+        "php${short}-php-pecl-redis6" >>"${LOG_FILE}" 2>&1 || warn "Kon PHP ${ver} niet volledig installeren."
+    systemctl enable --now "php${short}-php-fpm" >>"${LOG_FILE}" 2>&1 || true
+done
+
+if [[ "${SKIP_MAIL}" != "1" ]]; then
+    log "Installatiestap 4/9: E-mailstack (Postfix + Dovecot + Rspamd + Roundcube) installeren..."
+    dnf -y install postfix dovecot dovecot-pigeonhole rspamd roundcubemail >>"${LOG_FILE}" 2>&1 || \
+        dnf -y install postfix dovecot dovecot-pigeonhole rspamd >>"${LOG_FILE}" 2>&1
+else
+    log "Installatiestap 4/9: E-mailstack overgeslagen (--skip-mail)."
+fi
+
+log "Installatiestap 5/9: Mappenstructuur, Apache (127.0.0.1:8080), Nginx, MariaDB, BIND, Pure-FTPd en Valkey configureren..."
+mkdir -p \
+    "${INSTALL_DIR}" "${CONF_DIR}/ssl/domains" "${CONF_DIR}/mail" "${CONF_DIR}/valkey" \
+    "${CONF_DIR}/php-fpm" "${CONF_DIR}/apps" \
+    "${DATA_DIR}" "/home/admin/admin_backups" "/run/classicpanel" \
+    "/etc/httpd/conf.d/classicpanel" "/etc/nginx/conf.d/classicpanel" \
+    "/var/log/classicpanel/domains" "/var/www/acme-challenge" \
+    "/var/named/classicpanel" "/etc/named" "/var/lib/rspamd/dkim" \
+    "/etc/systemd/system.conf.d"
+
+# --- Native CloudLinux-vervanger: systemd cgroups v2 accounting + Kernel SecureLinks ---
+cat >/etc/systemd/system.conf.d/classicpanel-lve.conf <<'EOF'
+[Manager]
+DefaultCPUAccounting=yes
+DefaultMemoryAccounting=yes
+DefaultTasksAccounting=yes
+DefaultIOAccounting=yes
+EOF
+
+cat >/etc/sysctl.d/99-classicpanel-hardening.conf <<'EOF'
+# ClassicPanel Native Kernel Hardening (CloudLinux SecureLinks equivalent)
+fs.protected_symlinks = 1
+fs.protected_hardlinks = 1
+fs.protected_fifos = 2
+fs.protected_regular = 2
+kernel.kptr_restrict = 1
+kernel.dmesg_restrict = 1
+EOF
+
+cat >/etc/sysctl.d/99-classicpanel-network.conf <<'EOF'
+# ClassicPanel Production Firewall & DDoS / SYN-Flood Hardening
+net.ipv4.tcp_syncookies = 1
+net.ipv4.tcp_max_syn_backlog = 4096
+net.ipv4.tcp_synack_retries = 2
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv6.conf.all.accept_redirects = 0
+EOF
+sysctl --system >>"${LOG_FILE}" 2>&1 || true
+
+cat >/etc/tmpfiles.d/classicpanel.conf <<'EOF'
+d /run/classicpanel 0755 root root -
+EOF
+systemd-tmpfiles --create /etc/tmpfiles.d/classicpanel.conf >/dev/null 2>&1 || true
+
+# --- Apache op 127.0.0.1:8080 (achter Nginx reverse proxy voor 100% .htaccess support) ---
+if grep -qE '^Listen[[:space:]]+80$' /etc/httpd/conf/httpd.conf; then
+    sed -i 's/^Listen[[:space:]]\+80$/Listen 127.0.0.1:8080/' /etc/httpd/conf/httpd.conf
+fi
+rm -f /etc/httpd/conf.d/ssl.conf /etc/httpd/conf.d/welcome.conf
+if ! grep -q "classicpanel" /etc/httpd/conf/httpd.conf; then
+    echo "IncludeOptional /etc/httpd/conf.d/classicpanel/*.conf" >> /etc/httpd/conf/httpd.conf
+fi
+
+cat >/etc/httpd/conf.d/00-classicpanel-default.conf <<'EOF'
+ServerTokens Prod
+ServerSignature Off
+<VirtualHost 127.0.0.1:8080>
+    ServerName localhost
+    DocumentRoot /var/www/html
+    <Directory /var/www/html>
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>
+EOF
+
+# --- Nginx reverse proxy basisconfig + DDoS / Rate Limiting ---
+cat >/etc/nginx/conf.d/00-classicpanel-base.conf <<'EOF'
+client_max_body_size 128M;
+server_names_hash_bucket_size 128;
+limit_req_zone $binary_remote_addr zone=cp_req:10m rate=25r/s;
+limit_req_zone $binary_remote_addr zone=cp_login:10m rate=2r/s;
+limit_conn_zone $binary_remote_addr zone=cp_conn:10m;
+limit_req_status 429;
+
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    limit_conn cp_conn 40;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme-challenge;
+        default_type "text/plain";
+    }
+
+    location ~* ^/(wp-login\.php|xmlrpc\.php)$ {
+        limit_req zone=cp_login burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        limit_req zone=cp_req burst=60 nodelay;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+EOF
+if ! grep -q "classicpanel/\*.conf" /etc/nginx/nginx.conf; then
+    sed -i '/include \/etc\/nginx\/conf.d\/\*\.conf;/a \    include /etc/nginx/conf.d/classicpanel/*.conf;' /etc/nginx/nginx.conf
+fi
+
+# --- MariaDB beveiligen + panel admin credentials opslaan ---
+systemctl enable --now mariadb >>"${LOG_FILE}" 2>&1
+if [[ ! -f "${CONF_DIR}/mariadb.cnf" ]]; then
+    DB_ROOT_PASS="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)"
+    mysql -u root <<SQL >>"${LOG_FILE}" 2>&1 || true
+ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
+DELETE FROM mysql.user WHERE User='';
+DROP DATABASE IF EXISTS test;
+DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
+FLUSH PRIVILEGES;
+SQL
+    cat >"${CONF_DIR}/mariadb.cnf" <<EOF
+[client]
+user=root
+password=${DB_ROOT_PASS}
+host=localhost
+EOF
+    chmod 600 "${CONF_DIR}/mariadb.cnf"
+fi
+
+# --- BIND 9 ---
+touch /etc/named/classicpanel-zones.conf
+chown root:named /etc/named/classicpanel-zones.conf /var/named/classicpanel
+chmod 750 /var/named/classicpanel
+if ! grep -q "classicpanel-zones.conf" /etc/named.conf; then
+    echo 'include "/etc/named/classicpanel-zones.conf";' >> /etc/named.conf
+fi
+sed -i 's/listen-on port 53 { 127.0.0.1; };/listen-on port 53 { any; };/' /etc/named.conf
+sed -i 's/allow-query     { localhost; };/allow-query     { any; };/' /etc/named.conf
+sed -i 's/recursion yes;/recursion no;/' /etc/named.conf
+
+# --- Pure-FTPd + real-time upload AV scan hook ---
+if [[ -f /etc/pure-ftpd/pure-ftpd.conf ]]; then
+    sed -i 's/^#\? *PureDB.*/PureDB \/etc\/pure-ftpd\/pureftpd.pdb/' /etc/pure-ftpd/pure-ftpd.conf
+    sed -i 's/^#\? *NoAnonymous.*/NoAnonymous yes/' /etc/pure-ftpd/pure-ftpd.conf
+    sed -i 's/^#\? *ChrootEveryone.*/ChrootEveryone yes/' /etc/pure-ftpd/pure-ftpd.conf
+    sed -i 's/^#\? *PassivePortRange.*/PassivePortRange 35000 35999/' /etc/pure-ftpd/pure-ftpd.conf
+    sed -i 's/^#\? *CallUploadScript.*/CallUploadScript yes/' /etc/pure-ftpd/pure-ftpd.conf
+fi
+touch /etc/pure-ftpd/pureftpd.passwd
+pure-pw mkdb >/dev/null 2>&1 || true
+
+cat >"${INSTALL_DIR}/ftp-scan-hook.sh" <<'EOF'
+#!/usr/bin/env bash
+exec /usr/local/bin/classicpanel --config /etc/classicpanel/config.json scan-file "$1" >/dev/null 2>&1 || true
+EOF
+chmod 755 "${INSTALL_DIR}/ftp-scan-hook.sh"
+
+cat >/etc/systemd/system/classicpanel-ftp-scan.service <<EOF
+[Unit]
+Description=ClassicPanel Pure-FTPd Real-Time Upload Antivirus Hook
+After=pure-ftpd.service
+
+[Service]
+Type=forking
+ExecStart=/usr/sbin/pure-uploadscript -B -r ${INSTALL_DIR}/ftp-scan-hook.sh
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# --- ClamAV & Rspamd Mail Antivirus (slimme RAM-detectie >= 3500 MB) ---
+TOTAL_RAM_MB="$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 2048)"
+if [[ -f /etc/clamd.d/scan.conf ]]; then
+    sed -i 's/^Example/#Example/' /etc/clamd.d/scan.conf
+    sed -i 's|^#\?LocalSocket .*|LocalSocket /run/clamd.scan/clamd.sock|' /etc/clamd.d/scan.conf
+    sed -i 's|^#\?LocalSocketMode .*|LocalSocketMode 660|' /etc/clamd.d/scan.conf
+fi
+if id -u _rspamd >/dev/null 2>&1 && getent group clamscan >/dev/null 2>&1; then
+    usermod -aG clamscan _rspamd >>"${LOG_FILE}" 2>&1 || true
+fi
+ENABLE_CLAMD="0"
+if [[ "${CLAMAV_MODE}" == "on" ]]; then
+    ENABLE_CLAMD="1"
+elif [[ "${CLAMAV_MODE}" == "auto" && "${TOTAL_RAM_MB}" -ge 3500 ]]; then
+    ENABLE_CLAMD="1"
+fi
+
+# --- Fail2Ban IPS (SSH, Postfix, Dovecot, Pure-FTPd, Nginx) ---
+mkdir -p /etc/fail2ban/jail.d
+cat >/etc/fail2ban/jail.d/classicpanel.local <<'EOF'
+[DEFAULT]
+banaction = firewallcmd-rich-rules
+banaction_allports = firewallcmd-rich-rules
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled = true
+
+[postfix]
+enabled = true
+
+[postfix-sasl]
+enabled = true
+
+[dovecot]
+enabled = true
+
+[pure-ftpd]
+enabled = true
+
+[nginx-limit-req]
+enabled = true
+logpath = /var/log/nginx/error.log
+EOF
+
+# --- Per-User Valkey/Redis systemd template ---
+cat >/etc/systemd/system/valkey-user@.service <<EOF
+[Unit]
+Description=ClassicPanel Isolated Valkey/Redis for user %i
+After=network.target
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+ExecStart=${VALKEY_BIN} ${CONF_DIR}/valkey/%i.conf
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# --- Mail stack (Postfix + Dovecot + Rspamd) ---
+if [[ "${SKIP_MAIL}" != "1" ]]; then
+    if ! id -u vmail >/dev/null 2>&1; then
+        groupadd -g 5000 vmail
+        useradd -g vmail -u 5000 -d /var/vmail -m -s /sbin/nologin vmail
+    fi
+    chown -R vmail:vmail /var/vmail
+    chmod 770 /var/vmail
+
+    touch "${CONF_DIR}/mail/virtual_domains" "${CONF_DIR}/mail/virtual_mailbox_maps" \
+          "${CONF_DIR}/mail/virtual_alias_maps" "${CONF_DIR}/mail/dovecot-passwd"
+    chown root:dovecot "${CONF_DIR}/mail/dovecot-passwd"
+    chmod 640 "${CONF_DIR}/mail/dovecot-passwd"
+    postmap "${CONF_DIR}/mail/virtual_domains" "${CONF_DIR}/mail/virtual_mailbox_maps" "${CONF_DIR}/mail/virtual_alias_maps"
+
+    postconf -e "myhostname = ${SERVER_HOSTNAME}"
+    postconf -e "inet_interfaces = all"
+    postconf -e "virtual_mailbox_domains = hash:${CONF_DIR}/mail/virtual_domains"
+    postconf -e "virtual_mailbox_base = /var/vmail"
+    postconf -e "virtual_mailbox_maps = hash:${CONF_DIR}/mail/virtual_mailbox_maps"
+    postconf -e "virtual_alias_maps = hash:${CONF_DIR}/mail/virtual_alias_maps"
+    postconf -e "virtual_uid_maps = static:5000"
+    postconf -e "virtual_gid_maps = static:5000"
+    postconf -e "smtpd_sasl_type = dovecot"
+    postconf -e "smtpd_sasl_path = private/auth"
+    postconf -e "smtpd_sasl_auth_enable = yes"
+    postconf -e "smtpd_milters = inet:127.0.0.1:11332"
+    postconf -e "non_smtpd_milters = inet:127.0.0.1:11332"
+    postconf -e "milter_default_action = accept"
+
+    cat >/etc/dovecot/conf.d/99-classicpanel.conf <<EOF
+protocols = imap pop3 lmtp
+mail_location = maildir:/var/vmail/%d/%n
+mail_uid = 5000
+mail_gid = 5000
+first_valid_uid = 5000
+last_valid_uid = 5000
+auth_mechanisms = plain login
+
+passdb {
+  driver = passwd-file
+  args = scheme=SSHA512 username_format=%u ${CONF_DIR}/mail/dovecot-passwd
+}
+userdb {
+  driver = passwd-file
+  args = username_format=%u ${CONF_DIR}/mail/dovecot-passwd
+}
+
+service auth {
+  unix_listener /var/spool/postfix/private/auth {
+    mode = 0660
+    user = postfix
+    group = postfix
+  }
+}
+EOF
+
+    mkdir -p /etc/rspamd/local.d
+    chown -R _rspamd:_rspamd /var/lib/rspamd/dkim 2>/dev/null || true
+    cat >/etc/rspamd/local.d/dkim_signing.conf <<'EOF'
+path = "/var/lib/rspamd/dkim/$domain.$selector.key";
+selector = "x";
+allow_username_mismatch = true;
+sign_authenticated = true;
+sign_local = true;
+EOF
+
+    if [[ "${ENABLE_CLAMD}" == "1" ]]; then
+        cat >/etc/rspamd/local.d/antivirus.conf <<'EOF'
+clamav {
+  action = "reject";
+  attachments_only = false;
+  symbol = "CLAM_VIRUS";
+  type = "clamav";
+  servers = "/run/clamd.scan/clamd.sock";
+  scan_mime_parts = true;
+}
+EOF
+    fi
+fi
+
+log "Installatiestap 6/9: SELinux booleans en Firewalld poorten configureren..."
+if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" != "Disabled" ]]; then
+    setsebool -P httpd_can_network_connect 1 httpd_unified 1 httpd_read_user_content 1 \
+        ftpd_full_access 1 named_write_master_zones 1 >>"${LOG_FILE}" 2>&1 || true
+    semanage port -a -t http_port_t -p tcp 8080 >>"${LOG_FILE}" 2>&1 || true
+fi
+
+systemctl enable --now firewalld >>"${LOG_FILE}" 2>&1
+for p in 21/tcp 22/tcp 25/tcp 53/tcp 53/udp 80/tcp 110/tcp 143/tcp 443/tcp 465/tcp 587/tcp 993/tcp 995/tcp 2222/tcp 35000-35999/tcp; do
+    firewall-cmd --permanent --add-port="${p}" >/dev/null 2>&1 || true
+done
+firewall-cmd --reload >/dev/null 2>&1 || true
+
+log "Installatiestap 7/9: ClassicPanel binary installeren (modus: ${MODE})..."
+ARCH="$(uname -m)"
+case "${ARCH}" in
+    x86_64) GOARCH="amd64" ;;
+    aarch64|arm64) GOARCH="arm64" ;;
+    *) fail "Niet-ondersteunde architectuur: ${ARCH}" ;;
+esac
+
+ensure_go() {
+    export PATH="/usr/local/go/bin:${PATH}"
+    if command -v go >/dev/null 2>&1; then
+        local cur
+        cur="$(go version | awk '{print $3}' | sed 's/go//')"
+        log "Go gevonden: ${cur}"
+        return 0
+    fi
+    log "Go ${GO_VERSION} downloaden (official Linux ${GOARCH})..."
+    curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${GOARCH}.tar.gz" -o /tmp/go.tar.gz
+    rm -rf /usr/local/go
+    tar -C /usr/local -xzf /tmp/go.tar.gz
+    rm -f /tmp/go.tar.gz
+    export PATH="/usr/local/go/bin:${PATH}"
+}
+
+if [[ "${MODE}" == "release" ]]; then
+    [[ -n "${RELEASE_REPO}" ]] || fail "Geef --release-repo <owner/repo> op."
+    ASSET="classicpanel-linux-${GOARCH}"
+    BASE_URL="https://github.com/${RELEASE_REPO}/releases/latest/download"
+    log "Downloaden van ${BASE_URL}/${ASSET} + SHA256SUMS..."
+    curl -fsSL "${BASE_URL}/${ASSET}" -o "${INSTALL_DIR}/classicpanel.new"
+    curl -fsSL "${BASE_URL}/SHA256SUMS" -o /tmp/classicpanel.SHA256SUMS
+    (cd "${INSTALL_DIR}" && grep " ${ASSET}$" /tmp/classicpanel.SHA256SUMS | sed "s| ${ASSET}$| classicpanel.new|" | sha256sum -c -) || \
+        fail "SHA-256 controle van gedownloade binary mislukt!"
+    chmod 755 "${INSTALL_DIR}/classicpanel.new"
+    mv "${INSTALL_DIR}/classicpanel.new" "${INSTALL_DIR}/classicpanel"
+    rm -f /tmp/classicpanel.SHA256SUMS
+else
+    ensure_go
+    if [[ "${MODE}" == "git" ]]; then
+        [[ -n "${GIT_REPO}" ]] || fail "Geef --repo <git-url> op."
+        if [[ -d "${SRC_DIR}/.git" ]]; then
+            git -C "${SRC_DIR}" pull --ff-only >>"${LOG_FILE}" 2>&1
+        else
+            rm -rf "${SRC_DIR}"
+            git clone "${GIT_REPO}" "${SRC_DIR}" >>"${LOG_FILE}" 2>&1
+        fi
+        BUILD_DIR="${SRC_DIR}"
+    else
+        rm -rf "${SRC_DIR}"
+        mkdir -p "${SRC_DIR}"
+        cp -a "${LOCAL_ROOT}/." "${SRC_DIR}/"
+        BUILD_DIR="${SRC_DIR}"
+    fi
+    log "ClassicPanel compileren in ${BUILD_DIR} (modules worden online opgehaald via proxy.golang.org)..."
+    (
+        cd "${BUILD_DIR}"
+        go mod tidy >>"${LOG_FILE}" 2>&1
+        go build -trimpath -o "${INSTALL_DIR}/classicpanel.new" ./cmd/classicpanel >>"${LOG_FILE}" 2>&1
+    )
+    chmod 755 "${INSTALL_DIR}/classicpanel.new"
+    mv "${INSTALL_DIR}/classicpanel.new" "${INSTALL_DIR}/classicpanel"
+fi
+
+ln -sf "${INSTALL_DIR}/classicpanel" /usr/local/bin/classicpanel
+
+log "Installatiestap 8/9: ClassicPanel config.json, systemd service en alle hosting-services starten..."
+if [[ ! -f "${CONF_DIR}/config.json" ]]; then
+    CLUSTER_SECRET="$(openssl rand -hex 24)"
+    UPDATE_REPO_VAL="${RELEASE_REPO}"
+    if [[ -z "${UPDATE_REPO_VAL}" && "${GIT_REPO}" == *"github.com/"* ]]; then
+        UPDATE_REPO_VAL="$(echo "${GIT_REPO}" | sed -E 's|.*github\.com[:/]([^/]+/[^/.]+)(\.git)?|\1|')"
+    fi
+    cat >"${CONF_DIR}/config.json" <<EOF
+{
+  "listen_addr": ":2222",
+  "dev_mode": false,
+  "data_dir": "${DATA_DIR}",
+  "db_path": "${DATA_DIR}/classicpanel.db",
+  "tls_cert_path": "${CONF_DIR}/ssl/panel.crt",
+  "tls_key_path": "${CONF_DIR}/ssl/panel.key",
+  "hostname": "${SERVER_HOSTNAME}",
+  "server_ip": "${SERVER_IP}",
+  "nameserver1": "${NS1}",
+  "nameserver2": "${NS2}",
+  "backup_dir": "/home/admin/admin_backups",
+  "home_base_dir": "/home",
+  "default_php": "8.3",
+  "default_web_stack": "nginx_apache",
+  "webmail_url": "/roundcube/",
+  "phpmyadmin_url": "/phpmyadmin/",
+  "update_repo_url": "${UPDATE_REPO_VAL}",
+  "update_public_key": "",
+  "cluster_secret": "${CLUSTER_SECRET}"
+}
+EOF
+    chmod 600 "${CONF_DIR}/config.json"
+fi
+
+# Initialiseer database + admin account eenmalig synchroon (wachtwoord komt niet in systemd unit)
+"${INSTALL_DIR}/classicpanel" --config "${CONF_DIR}/config.json" --init-admin-password "${ADMIN_PASS}" init >>"${LOG_FILE}" 2>&1
+
+cat >/etc/systemd/system/classicpanel.service <<EOF
+[Unit]
+Description=ClassicPanel Hosting Control Panel Daemon
+After=network-online.target mariadb.service nginx.service httpd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=${INSTALL_DIR}/classicpanel --config ${CONF_DIR}/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+for svc in httpd nginx named pure-ftpd crond fail2ban; do
+    systemctl enable --now "${svc}" >>"${LOG_FILE}" 2>&1 || warn "Service ${svc} kon niet gestart worden (controleer log)."
+done
+systemctl enable --now classicpanel-ftp-scan >>"${LOG_FILE}" 2>&1 || true
+
+if [[ "${ENABLE_CLAMD}" == "1" ]]; then
+    log "Server heeft ${TOTAL_RAM_MB} MB RAM -> ClamAV definities ophalen (freshclam) en clamd@scan + Rspamd Mail AV activeren..."
+    freshclam >>"${LOG_FILE}" 2>&1 || true
+    systemctl enable --now clamav-freshclam clamd@scan >>"${LOG_FILE}" 2>&1 || warn "clamd@scan kon nog niet gestart worden."
+else
+    log "Server heeft ${TOTAL_RAM_MB} MB RAM (of --skip-clamav) -> Go PHP/Webshell scanner actief; clamd@scan staat uit om RAM te besparen (in te schakelen in Admin UI)."
+fi
+
+if [[ "${SKIP_MAIL}" != "1" ]]; then
+    for svc in postfix dovecot rspamd; do
+        systemctl enable --now "${svc}" >>"${LOG_FILE}" 2>&1 || warn "Mailservice ${svc} kon niet gestart worden."
+    done
+fi
+
+systemctl enable --now classicpanel >>"${LOG_FILE}" 2>&1
+sleep 2
+
+log "Installatiestap 9/9: Healthcheck uitvoeren op https://127.0.0.1:2222/api/health..."
+if curl -kfsS https://127.0.0.1:2222/api/health >/dev/null 2>&1; then
+    log "Healthcheck OK!"
+else
+    warn "Healthcheck op :2222 gaf nog geen antwoord. Bekijk: journalctl -u classicpanel -n 50"
+fi
+
+cat <<EOF
+
+================================================================================
+  ClassicPanel is succesvol geïnstalleerd op AlmaLinux / Rocky Linux ${EL_VER}!
+================================================================================
+  Panel URL:        https://${SERVER_IP}:2222
+  Hostname URL:     https://${SERVER_HOSTNAME}:2222
+  Gebruikersnaam:   admin
+  Wachtwoord:       ${ADMIN_PASS}
+
+  MariaDB root:     ${CONF_DIR}/mariadb.cnf (alleen root leesbaar)
+  Configuratie:     ${CONF_DIR}/config.json
+  Installatielog:   ${LOG_FILE}
+
+  Handige commando's op de server:
+    classicpanel reset-admin-password <nieuw-wachtwoord>
+    classicpanel import-da /pad/naar/user.admin.klant.tar.gz
+    journalctl -u classicpanel -f
+================================================================================
+EOF
