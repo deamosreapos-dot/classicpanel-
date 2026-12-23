@@ -32,11 +32,20 @@ func (d *Driver) SyncIsolatedPHPPool(user *store.User, phpVersion string, pkg *s
 		return d.SyncPHPPool(user, phpVersion)
 	}
 
-	_ = os.MkdirAll(phpRunDir, 0755)
-	_ = os.MkdirAll(isolatedPHPConfDir, 0750)
+	_ = os.MkdirAll(phpRunDir, 0775)
+	_, _ = runCmd("chown", "root:apache", phpRunDir)
+	_ = os.Chmod(phpRunDir, os.ModeSticky|os.ModeSetgid|0775)
+	_, _ = runCmd("chcon", "-t", "httpd_var_run_t", phpRunDir)
+
+	_ = os.MkdirAll("/etc/classicpanel", 0755)
+	_ = os.Chmod("/etc/classicpanel", 0755)
+	_ = os.MkdirAll(isolatedPHPConfDir, 0755)
+	_ = os.Chmod(isolatedPHPConfDir, 0755)
 	homeDir := d.UserHomeDir(user.Username)
-	_ = os.MkdirAll(filepath.Join(homeDir, "tmp"), 0750)
-	_, _ = runCmd("chown", user.Username+":"+user.Username, filepath.Join(homeDir, "tmp"))
+	userTmpDir := filepath.Join(homeDir, "tmp")
+	_ = os.MkdirAll(userTmpDir, 0750)
+	_, _ = runCmd("chown", user.Username+":"+user.Username, userTmpDir)
+	_, _ = runCmd("chcon", "-R", "-t", "httpd_sys_rw_content_t", userTmpDir)
 
 	maxChildren := 20
 	cageEnabled := true
@@ -59,7 +68,8 @@ func (d *Driver) SyncIsolatedPHPPool(user *store.User, phpVersion string, pkg *s
 	}
 
 	sockPath := phpSocketPath(user.Username, phpVersion)
-	pidPath := filepath.Join(phpRunDir, fmt.Sprintf("php%s-%s.pid", short, user.Username))
+	pidPath := filepath.Join(homeDir, "tmp", fmt.Sprintf("php%s-fpm.pid", short))
+	logPath := filepath.Join(homeDir, "tmp", fmt.Sprintf("php%s-fpm.log", short))
 
 	dispErr := "off"
 	if phpCfg.DisplayErrors {
@@ -88,10 +98,12 @@ func (d *Driver) SyncIsolatedPHPPool(user *store.User, phpVersion string, pkg *s
 
 	confText := fmt.Sprintf(`[global]
 pid = %s
-error_log = /var/log/classicpanel/php-%s-%s.log
+error_log = %s
 daemonize = no
 
 [%s]
+user = %s
+group = %s
 listen = %s
 listen.owner = %s
 listen.group = apache
@@ -113,7 +125,7 @@ php_admin_flag[display_errors] = %s
 php_admin_value[opcache.enable] = %s
 php_admin_flag[log_errors] = on
 %s`,
-		pidPath, user.Username, short, user.Username, sockPath, user.Username,
+		pidPath, logPath, user.Username, user.Username, user.Username, sockPath, user.Username,
 		maxChildren, homeDir, homeDir, homeDir,
 		sanitizeINIVal(phpCfg.MemoryLimit, "256M"),
 		sanitizeINIVal(phpCfg.UploadMaxFilesize, "64M"),
@@ -139,7 +151,7 @@ php_admin_flag[log_errors] = on
 		cageLines = fmt.Sprintf(`ProtectSystem=strict
 ProtectHome=tmpfs
 BindPaths=%s
-ReadWritePaths=%s %s /var/log/classicpanel
+ReadWritePaths=%s %s
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes

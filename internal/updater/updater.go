@@ -73,6 +73,9 @@ func (m *Manager) CheckRelease() (*ReleaseInfo, bool, error) {
 		return nil, false, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 404 {
+		return nil, false, fmt.Errorf("nog geen GitHub Release gevonden in %s (gebruik 'Update vanuit lokale Git-bron' of maak een Release aan op GitHub)", repo)
+	}
 	if resp.StatusCode != 200 {
 		return nil, false, fmt.Errorf("GitHub API status %d", resp.StatusCode)
 	}
@@ -167,9 +170,13 @@ func (m *Manager) UpdateFromGitSource(srcDir string) (string, error) {
 	if _, err := os.Stat(filepath.Join(srcDir, ".git")); err != nil {
 		return "", fmt.Errorf("geen git repository gevonden in %s", srcDir)
 	}
-	outPull, err := exec.Command("git", "-C", srcDir, "pull", "--ff-only").CombinedOutput()
+	_ = exec.Command("git", "-C", srcDir, "fetch", "origin").Run()
+	outPull, err := exec.Command("git", "-C", srcDir, "reset", "--hard", "origin/main").CombinedOutput()
 	if err != nil {
-		return string(outPull), fmt.Errorf("git pull mislukt: %w", err)
+		outPull, err = exec.Command("git", "-C", srcDir, "pull", "--ff-only").CombinedOutput()
+		if err != nil {
+			return string(outPull), fmt.Errorf("git update mislukt: %w", err)
+		}
 	}
 	tmpBin := filepath.Join(os.TempDir(), "classicpanel-build-new")
 	goBin := "go"

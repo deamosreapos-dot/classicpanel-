@@ -58,7 +58,10 @@ func (d *Driver) SyncPHPPool(user *store.User, phpVersion string) error {
 	if !auth.ValidUsername(user.Username) || !auth.ValidPHPVersion(phpVersion) {
 		return fmt.Errorf("invalid user or PHP version")
 	}
-	_ = os.MkdirAll(phpRunDir, 0755)
+	_ = os.MkdirAll(phpRunDir, 0775)
+	_, _ = runCmd("chown", "root:apache", phpRunDir)
+	_ = os.Chmod(phpRunDir, os.ModeSticky|os.ModeSetgid|0775)
+	_, _ = runCmd("chcon", "-t", "httpd_var_run_t", phpRunDir)
 	short := phpShort(phpVersion)
 	poolDir := fmt.Sprintf("/etc/opt/remi/php%s/php-fpm.d", short)
 	if _, err := os.Stat(poolDir); err != nil {
@@ -86,8 +89,10 @@ php_admin_value[post_max_size] = 64M
 php_admin_flag[log_errors] = on
 `, user.Username, user.Username, user.Username, sockPath, user.Username, homeDir, homeDir, homeDir)
 
-	_ = os.MkdirAll(filepath.Join(homeDir, "tmp"), 0750)
-	_, _ = runCmd("chown", user.Username+":"+user.Username, filepath.Join(homeDir, "tmp"))
+	userTmpDir := filepath.Join(homeDir, "tmp")
+	_ = os.MkdirAll(userTmpDir, 0750)
+	_, _ = runCmd("chown", user.Username+":"+user.Username, userTmpDir)
+	_, _ = runCmd("chcon", "-R", "-t", "httpd_sys_rw_content_t", userTmpDir)
 
 	poolFile := filepath.Join(poolDir, user.Username+".conf")
 	if err := atomicWriteFile(poolFile, []byte(poolConf), 0644); err != nil {
@@ -116,7 +121,9 @@ func (d *Driver) SyncDomainWeb(user *store.User, domain *store.Domain, subs []st
 	_ = os.MkdirAll(acmeWebroot, 0755)
 
 	indexFile := filepath.Join(domain.DocRoot, "index.html")
-	if _, err := os.Stat(indexFile); os.IsNotExist(err) {
+	indexPHP := filepath.Join(domain.DocRoot, "index.php")
+	indexHTM := filepath.Join(domain.DocRoot, "index.htm")
+	if !fileExists(indexFile) && !fileExists(indexPHP) && !fileExists(indexHTM) {
 		defaultPage := fmt.Sprintf("<!DOCTYPE html><html><head><title>%s</title></head><body style='font-family:sans-serif;text-align:center;margin-top:80px'><h1>%s</h1><p>Hosted with ClassicPanel on AlmaLinux 9.</p></body></html>\n", domain.Name, domain.Name)
 		_ = os.WriteFile(indexFile, []byte(defaultPage), 0644)
 	}
@@ -160,6 +167,7 @@ func (d *Driver) SyncDomainWeb(user *store.User, domain *store.Domain, subs []st
     ServerName %s
     ServerAlias %s
     DocumentRoot %s
+    DirectoryIndex index.php index.html index.htm
     <Directory %s>
         Options -Indexes +FollowSymLinks
         AllowOverride All
@@ -192,6 +200,7 @@ func (d *Driver) SyncDomainWeb(user *store.User, domain *store.Domain, subs []st
 <VirtualHost %s>
     ServerName %s
     DocumentRoot %s
+    DirectoryIndex index.php index.html index.htm
     <Directory %s>
         Options -Indexes +FollowSymLinks
         AllowOverride All

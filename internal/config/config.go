@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const PanelVersion = "1.0.0"
+const PanelVersion = "1.1.0"
 
 // Config holds runtime configuration for the ClassicPanel daemon.
 type Config struct {

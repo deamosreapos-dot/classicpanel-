@@ -79,6 +79,10 @@ func (d *Driver) EnsureLinuxUser(username, password string, allowSSH bool) (int,
 		_ = os.Chmod(d.UserHomeDir(username), 0711)
 		_ = os.MkdirAll(filepath.Join(d.UserHomeDir(username), "domains"), 0711)
 		_ = os.Chmod(filepath.Join(d.UserHomeDir(username), "domains"), 0711)
+		userTmp := filepath.Join(d.UserHomeDir(username), "tmp")
+		_ = os.MkdirAll(userTmp, 0750)
+		_, _ = runCmd("chown", username+":"+username, userTmp)
+		_, _ = runCmd("chcon", "-R", "-t", "httpd_sys_rw_content_t", userTmp)
 		if password != "" {
 			_ = d.SetLinuxPassword(username, password)
 		}
@@ -89,15 +93,16 @@ func (d *Driver) EnsureLinuxUser(username, password string, allowSSH bool) (int,
 	if out, err := runCmd("useradd", "-m", "-d", homeDir, "-s", shell, username); err != nil {
 		return 0, fmt.Errorf("useradd failed: %v (%s)", err, out)
 	}
-	// Classic DirectAdmin home layout: /home/<user>/domains, backups, imap
+	// Classic DirectAdmin home layout: /home/<user>/domains, backups, imap, tmp
 	_ = os.MkdirAll(filepath.Join(homeDir, "domains"), 0711)
-	for _, sub := range []string{"backups", "imap", ".ssh"} {
+	for _, sub := range []string{"backups", "imap", ".ssh", "tmp"} {
 		_ = os.MkdirAll(filepath.Join(homeDir, sub), 0750)
 	}
 	// Allow webserver (nginx/apache) to traverse homeDir -> domains -> public_html without listing
 	_ = os.Chmod(homeDir, 0711)
 	_ = os.Chmod(filepath.Join(homeDir, "domains"), 0711)
 	_, _ = runCmd("chown", "-R", username+":"+username, homeDir)
+	_, _ = runCmd("chcon", "-R", "-t", "httpd_sys_rw_content_t", filepath.Join(homeDir, "tmp"))
 
 	if password != "" {
 		if err := d.SetLinuxPassword(username, password); err != nil {

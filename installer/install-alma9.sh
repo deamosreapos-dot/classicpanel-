@@ -318,8 +318,11 @@ EOF
 sysctl --system >>"${LOG_FILE}" 2>&1 || true
 
 cat >/etc/tmpfiles.d/classicpanel.conf <<'EOF'
-d /run/classicpanel 0755 root root -
+d /run/classicpanel 3775 root apache -
 EOF
+chown root:apache /run/classicpanel 2>/dev/null || true
+chmod 3775 /run/classicpanel
+chmod 755 "${CONF_DIR}" "${CONF_DIR}/php-fpm"
 systemd-tmpfiles --create /etc/tmpfiles.d/classicpanel.conf >/dev/null 2>&1 || true
 
 # --- Apache op 127.0.0.1:8080 (achter Nginx reverse proxy voor 100% .htaccess support) ---
@@ -334,6 +337,7 @@ fi
 cat >/etc/httpd/conf.d/00-classicpanel-default.conf <<'EOF'
 ServerTokens Prod
 ServerSignature Off
+DirectoryIndex index.php index.html index.htm
 <VirtualHost 127.0.0.1:8080>
     ServerName localhost
     DocumentRoot /var/www/html
@@ -345,9 +349,12 @@ ServerSignature Off
 EOF
 
 # --- Roundcube Webmail & phpMyAdmin op Apache (127.0.0.1:8080 via Remi PHP 8.3 FPM) ---
-APPS_PHP_SOCK="/var/opt/remi/php83/run/php-fpm/www.sock"
-if [[ ! -S "${APPS_PHP_SOCK}" && -S "/run/php-fpm/www.sock" ]]; then
-    APPS_PHP_SOCK="/run/php-fpm/www.sock"
+APPS_PHP_LISTEN="$(awk -F= '/^[[:space:]]*listen[[:space:]]*=/{gsub(/[[:space:]]/,"",$2); print $2; exit}' /etc/opt/remi/php83/php-fpm.d/www.conf 2>/dev/null || true)"
+[[ -n "${APPS_PHP_LISTEN}" ]] || APPS_PHP_LISTEN="/var/opt/remi/php83/run/php-fpm/www.sock"
+if [[ "${APPS_PHP_LISTEN}" == /* ]]; then
+    APPS_PHP_HANDLER="proxy:unix:${APPS_PHP_LISTEN}|fcgi://localhost"
+else
+    APPS_PHP_HANDLER="proxy:fcgi://${APPS_PHP_LISTEN}"
 fi
 rm -f /etc/httpd/conf.d/phpMyAdmin.conf /etc/httpd/conf.d/roundcubemail.conf
 cat >/etc/httpd/conf.d/01-classicpanel-apps.conf <<EOF
@@ -362,7 +369,7 @@ Alias /phpMyAdmin /usr/share/phpMyAdmin
     DirectoryIndex index.php
     Require all granted
     <FilesMatch \.php$>
-        SetHandler "proxy:unix:${APPS_PHP_SOCK}|fcgi://localhost"
+        SetHandler "${APPS_PHP_HANDLER}"
     </FilesMatch>
 </Directory>
 
@@ -372,7 +379,7 @@ Alias /phpMyAdmin /usr/share/phpMyAdmin
     DirectoryIndex index.php
     Require all granted
     <FilesMatch \.php$>
-        SetHandler "proxy:unix:${APPS_PHP_SOCK}|fcgi://localhost"
+        SetHandler "${APPS_PHP_HANDLER}"
     </FilesMatch>
 </Directory>
 EOF
@@ -409,6 +416,16 @@ http {
 }
 EOF
 
+# --- Fallback self-signed SSL certificaat voor Nginx :443 default_server (voorkomt ECONNREFUSED bij HTTPS-First browsers) ---
+mkdir -p /etc/nginx/ssl
+if [[ ! -f /etc/nginx/ssl/default.crt || ! -f /etc/nginx/ssl/default.key ]]; then
+    openssl req -x509 -nodes -days 1825 -newkey rsa:2048 \
+        -keyout /etc/nginx/ssl/default.key \
+        -out /etc/nginx/ssl/default.crt \
+        -subj "/CN=${SERVER_HOSTNAME}/O=ClassicPanel" >>"${LOG_FILE}" 2>&1 || true
+    chmod 600 /etc/nginx/ssl/default.key
+fi
+
 # --- Nginx reverse proxy basisconfig + DDoS / Rate Limiting ---
 cat >/etc/nginx/conf.d/00-classicpanel-base.conf <<'EOF'
 client_max_body_size 128M;
@@ -421,7 +438,12 @@ limit_req_status 429;
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
+    listen 443 ssl http2 default_server;
+    listen [::]:443 ssl http2 default_server;
     server_name _;
+    ssl_certificate /etc/nginx/ssl/default.crt;
+    ssl_certificate_key /etc/nginx/ssl/default.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
     limit_conn cp_conn 40;
 
     location ^~ /.well-known/acme-challenge/ {
@@ -710,7 +732,14 @@ if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" != "Disabled" ]];
         setsebool -P "${sb}" 1 >>"${LOG_FILE}" 2>&1 || true
     done
     semanage port -a -t http_port_t -p tcp 8080 >>"${LOG_FILE}" 2>&1 || true
-    log "SELinux booleans en poort 8080 geconfigureerd."
+    # Op RHEL/AlmaLinux 9 geldt equivalency /run -> /var/run, dus registreer onder /var/run
+    semanage fcontext -a -t httpd_var_run_t '/var/run/classicpanel(/.*)?' >>"${LOG_FILE}" 2>&1 || \
+        semanage fcontext -m -t httpd_var_run_t '/var/run/classicpanel(/.*)?' >>"${LOG_FILE}" 2>&1 || true
+    semanage fcontext -a -t httpd_sys_rw_content_t '/home/[^/]+/tmp(/.*)?' >>"${LOG_FILE}" 2>&1 || true
+    semanage fcontext -a -t httpd_sys_rw_content_t '/home/[^/]+/domains/[^/]+/public_html(/.*)?' >>"${LOG_FILE}" 2>&1 || true
+    restorecon -Rv /run/classicpanel >>"${LOG_FILE}" 2>&1 || true
+    chcon -t httpd_var_run_t /run/classicpanel >>"${LOG_FILE}" 2>&1 || true
+    log "SELinux booleans, poort 8080 en PHP-FPM socket-context geconfigureerd."
 fi
 
 run_step "Firewalld starten en poorten openzetten" systemctl enable --now firewalld
@@ -759,7 +788,7 @@ else
     if [[ "${MODE}" == "git" ]]; then
         [[ -n "${GIT_REPO}" ]] || fail "Geef --repo <git-url> op."
         if [[ -d "${SRC_DIR}/.git" ]]; then
-            run_step "Git repository bijwerken (${SRC_DIR})" git -C "${SRC_DIR}" pull --ff-only
+            run_step "Git repository bijwerken (${SRC_DIR})" bash -c "git -C '${SRC_DIR}' fetch origin && git -C '${SRC_DIR}' reset --hard origin/\$(git -C '${SRC_DIR}' rev-parse --abbrev-ref HEAD)"
         else
             rm -rf "${SRC_DIR}"
             run_step "Git repository klonen" git clone "${GIT_REPO}" "${SRC_DIR}"
@@ -865,12 +894,19 @@ fi
 
 sleep 2
 
-phase 9 9 "Healthcheck op https://127.0.0.1:2222/api/health"
+phase 9 9 "Healthcheck op ClassicPanel (:2222), Web, Apps & Services"
 if curl -kfsS https://127.0.0.1:2222/api/health >/dev/null 2>&1; then
-    log "Healthcheck OK!"
+    log "Healthcheck :2222 OK!"
 else
     warn "Healthcheck op :2222 gaf nog geen antwoord. Bekijk: journalctl -u classicpanel -n 50"
 fi
+for check_svc in classicpanel nginx httpd mariadb php83-php-fpm named pure-ftpd fail2ban; do
+    if systemctl is-active --quiet "${check_svc}"; then
+        printf "  [OK ] Service %-18s actief\n" "${check_svc}"
+    else
+        printf "  [WARN] Service %-17s niet actief\n" "${check_svc}"
+    fi
+done
 
 cat <<EOF
 

@@ -210,6 +210,15 @@ func (s *Server) registerRoutes() {
 				req.Header.Set("X-Forwarded-Host", origHost)
 				req.Header.Set("X-Forwarded-Proto", "https")
 			}
+			proxy.ModifyResponse = func(resp *http.Response) error {
+				if loc := resp.Header.Get("Location"); strings.HasPrefix(loc, "http://") && resp.Request != nil {
+					prefix := "http://" + resp.Request.Host
+					if strings.HasPrefix(loc, prefix) {
+						resp.Header.Set("Location", "https://"+resp.Request.Host+strings.TrimPrefix(loc, prefix))
+					}
+				}
+				return nil
+			}
 			s.mux.HandleFunc("/roundcube", func(w http.ResponseWriter, r *http.Request) {
 				http.Redirect(w, r, "/roundcube/", http.StatusMovedPermanently)
 			})

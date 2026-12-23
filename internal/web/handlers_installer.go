@@ -42,6 +42,7 @@ func (s *Server) handleUserInstallerInstall(w http.ResponseWriter, r *http.Reque
 		redirectMsg(w, r, "/user/installer", "err", "Installatie mislukt: "+err.Error())
 		return
 	}
+	_ = s.refreshDomainWeb(rc.effectiveUser, dom)
 	s.st.AddAuditLog(rc.actor.ID, rc.actor.Username, "app_install", installed.AppType+"@"+installed.SiteURL, auth.ClientIP(r), "db="+installed.DBName)
 	appLabel := "WordPress"
 	if installed.AppType == "woocommerce" {
